@@ -14,7 +14,7 @@
       if (variacao === "93") {
         var icones93 = document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]');
         for (var j = 0; j < icones93.length; j++) {
-          icones93[j].setAttribute("href", "img/logo-93.svg");
+          icones93[j].setAttribute("href", "img/logo-93.svg?v=2");
           icones93[j].setAttribute("type", "image/svg+xml");
         }
       }
