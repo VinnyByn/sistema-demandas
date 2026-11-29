@@ -311,7 +311,7 @@ function isVisualNeon() {
 
 const LOGO_PADRAO = "img/favicon.png";
 const LOGO_NEON = "img/logo-neon.svg";
-const LOGO_93 = "img/logo-93.svg";
+const LOGO_93 = "img/logo-93.svg?v=2";
 
 /** Troca a logo (barra lateral, login e ícone da aba) pela versão do tema. */
 function trocarLogoTema(neon) {
@@ -322,7 +322,7 @@ function trocarLogoTema(neon) {
   document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => {
     if (l.getAttribute("href") !== src) {
       l.setAttribute("href", src);
-      l.setAttribute("type", src.endsWith(".svg") ? "image/svg+xml" : "image/png");
+      l.setAttribute("type", /\.svg(\?|$)/.test(src) ? "image/svg+xml" : "image/png");
     }
   });
 }

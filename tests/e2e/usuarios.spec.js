@@ -291,7 +291,7 @@ test("Tema 93: só aparece para quem o administrador liberar, sem perder o Tema 
   expect(await page.evaluate(() => escolherTema("93") ?? document.documentElement.getAttribute("data-escuro"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("demandas-escuro"))).toBe("93");
   // Liberada: o cartão aparece e o 93 guardado volta, com o logo.
-  expect(await comoConta("bia.souza@x.com")).toEqual(["93", "img/logo-93.svg"]);
+  expect(await comoConta("bia.souza@x.com")).toEqual(["93", "img/logo-93.svg?v=2"]);
   await expect(cartao93).toBeVisible();
 });
 
@@ -347,7 +347,7 @@ test("minha conta: cartões de tema, resumo que leva à esteira e força da senh
       localStorage.getItem("demandas-escuro"),
       document.querySelector(".brand__logo").getAttribute("src"),
     ]),
-  ).toEqual(["93", "93", "img/logo-93.svg"]);
+  ).toEqual(["93", "93", "img/logo-93.svg?v=2"]);
   await page.locator('#contaTemas [data-tema="preto"] .conta-tema__alvo').click();
   expect(await ativo()).toEqual(["preto"]);
   expect(await page.evaluate(() => [document.documentElement.getAttribute("data-escuro"), document.querySelector(".brand__logo").getAttribute("src").includes("93")])).toEqual(["preto", false]);
