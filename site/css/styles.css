@@ -7980,11 +7980,12 @@ html:is([data-escuro="preto"], [data-escuro="93"]):not([data-theme="light"]):not
    Alertas e prazos continuam com as cores de sempre.
    ===================================================================================================== */
 html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
-  /* Tons medidos na foto da moto: vermelho #E20907 / #BC0806 / #990504 e dourado #D9C49B / #B49B6C / #7F673C. */
+  /* Tons medidos na foto da moto: vermelho #E20907 / #BC0806 / #990504 e dourado #D9C49B / #B49B6C / #7F673C.
+     Na tela o dourado usa uma versão um pouco mais viva do mesmo champanhe (a luz da garagem o deixava acinzentado). */
   --m93-vermelho: #e20907;
-  --m93-dourado: #b49b6c;
-  --m93-dourado-claro: #d9c49b;
-  --m93-faixa: linear-gradient(90deg, #d9c49b 0%, #b49b6c 28%, #e20907 58%, #990504 100%);
+  --m93-dourado: #c9a656;
+  --m93-dourado-claro: #e8cd86;
+  --m93-faixa: linear-gradient(90deg, #e8cd86 0%, #c9a656 28%, #e20907 58%, #990504 100%);
   --m93-botao: linear-gradient(90deg, #990504 0%, #bc0806 55%, #e20907 100%);
   --bg: #0c0a09;
   --surface: #161211;
@@ -7995,13 +7996,13 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
   --accent: #ff4433;
   --accent-fill: #c40000;
   --topbar-bg: #0c0909;
-  --form-segment-border: rgba(180, 155, 108, 0.35);
-  --form-segment-bg: rgba(180, 155, 108, 0.05);
+  --form-segment-border: rgba(201, 166, 86, 0.35);
+  --form-segment-bg: rgba(201, 166, 86, 0.05);
   --form-segment-title: #e6d6b4;
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   /* Dashboard: blocos alternando vermelho e dourado. */
   --bloco-geral: #ff4433;
-  --bloco-tempo: #d9c49b;
+  --bloco-tempo: #e8cd86;
   --bloco-projetistas: #ff6a5c;
   --bloco-cidades: #c9b07e;
   --bloco-b2c: #ff3b4e;
@@ -8017,12 +8018,12 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
   }
   & .sidebar::after {
     content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 3px;
-    background: linear-gradient(180deg, #d9c49b 0%, #b49b6c 25%, #e20907 55%, #990504 100%); opacity: 0.9;
+    background: linear-gradient(180deg, #e8cd86 0%, #c9a656 25%, #e20907 55%, #990504 100%); opacity: 0.9;
   }
   & .topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--m93-faixa); }
   & .brand__link { color: var(--m93-dourado-claro); }
   /* Botões principais em vermelho com um filete dourado embaixo; marcador dourado nos itens ativos. */
-  & .btn--primary, & .sidebar__item--primary.btn.btn--primary { background: var(--m93-botao); border-color: transparent; color: #fff; box-shadow: inset 0 -2px 0 var(--m93-dourado); }
+  & .btn--primary, & .sidebar__item--primary.btn.btn--primary { background: var(--m93-botao); border-color: transparent; color: #fff; box-shadow: inset 0 -3px 0 var(--m93-dourado); }
   & .btn--primary:hover:not(:disabled) { background: var(--m93-botao); filter: brightness(1.12); }
   & .sidebar__item.is-active, & .tabs__btn.is-active { box-shadow: inset 3px 0 0 var(--m93-dourado); }
   /* Esteira: a faixa no alto de cada coluna vai do dourado (primeiras etapas) ao vermelho (últimas). */
@@ -8037,7 +8038,10 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
   & .column:nth-child(5) { --m93-pos: 66%; }
   & .column:nth-child(6) { --m93-pos: 83%; }
   & .column:nth-child(n + 7), & .column:last-child:not(:first-child) { --m93-pos: 100%; }
-  & .column__title, & .column__head h3 { font-style: italic; letter-spacing: 0.02em; }
+  & .column__title, & .column__head h3 { font-style: italic; letter-spacing: 0.02em; color: var(--m93-dourado-claro); }
+  /* Títulos em dourado: esteira, seções do dashboard e cabeçalho dos blocos. */
+  & .esteira-title, & .dash-subhead { color: var(--m93-dourado-claro); }
+  & .column__count { border: 1px solid color-mix(in srgb, var(--m93-dourado) 55%, transparent); }
   & .card:hover { border-color: color-mix(in srgb, var(--m93-dourado) 60%, var(--border)); }
   /* Janela do projeto: linha dourado → vermelho embaixo do título; atalho atual com borda dourada. */
   & .modal__head { position: relative; }
@@ -8057,13 +8061,13 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
   & .sidebar__nav::after {
     content: "93"; position: absolute; left: 0; right: 0; bottom: 0.5rem; text-align: center; pointer-events: none;
     font: italic 900 7.5rem/1 "Arial Black", system-ui, sans-serif; letter-spacing: -0.06em;
-    background: linear-gradient(180deg, #e20907 0%, #990504 62%, #b49b6c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: 0.2;
+    background: linear-gradient(180deg, #f7e6b5 0%, #e8cd86 35%, #c9a656 70%, #8a6a26 100%); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: 0.28;
   }
   & .app--sidebar-collapsed .sidebar__nav::after { content: none; }
   & .app-loader__spin { border-top-color: var(--m93-vermelho); border-right-color: var(--m93-dourado); }
 }
 .conta-tema__amostra--93 { background: #0c0a09; }
 .conta-tema__amostra--93 i:nth-child(1) { background: #161211; box-shadow: 1px 0 0 #3a302b; }
-.conta-tema__amostra--93 i:nth-child(2) { background: linear-gradient(90deg, #d9c49b, #b49b6c 28%, #e20907 58%, #990504); }
-.conta-tema__amostra--93 i:nth-child(3) { background: #201a18; box-shadow: inset 0 0 0 1px #3a302b, inset 0 3px 0 #b49b6c; }
-.conta-tema__amostra--93 b { background: linear-gradient(90deg, #990504, #bc0806 55%, #e20907); box-shadow: inset 0 -2px 0 #b49b6c; }
+.conta-tema__amostra--93 i:nth-child(2) { background: linear-gradient(90deg, #e8cd86, #c9a656 28%, #e20907 58%, #990504); }
+.conta-tema__amostra--93 i:nth-child(3) { background: #201a18; box-shadow: inset 0 0 0 1px #3a302b, inset 0 3px 0 #c9a656; }
+.conta-tema__amostra--93 b { background: linear-gradient(90deg, #990504, #bc0806 55%, #e20907); box-shadow: inset 0 -2px 0 #c9a656; }

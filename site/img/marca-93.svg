@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
-  <!-- Tema «93»: o número ao fundo da esteira e do dashboard, no mesmo estilo do 93 do menu lateral (bem suave). -->
+  <!-- Tema «93»: o número dourado ao fundo da esteira e do dashboard, no mesmo estilo do 93 do menu lateral (bem suave). -->
   <defs>
     <linearGradient id="v" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e20907"/>
-      <stop offset="0.62" stop-color="#990504"/>
-      <stop offset="1" stop-color="#b49b6c"/>
+      <stop offset="0" stop-color="#f7e6b5"/>
+      <stop offset="0.35" stop-color="#e8cd86"/>
+      <stop offset="0.7" stop-color="#c9a656"/>
+      <stop offset="1" stop-color="#8a6a26"/>
     </linearGradient>
   </defs>
-  <text x="200" y="225" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="260" font-style="italic" font-weight="900" letter-spacing="-16" fill="url(#v)" opacity="0.09">93</text>
+  <text x="200" y="225" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="260" font-style="italic" font-weight="900" letter-spacing="-16" fill="url(#v)" opacity="0.08">93</text>
 </svg>
