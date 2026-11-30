@@ -8008,6 +8008,16 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
   --bloco-b2c: #ff3b4e;
   --bloco-bairros: #e6d3a8;
   --bloco-b2b: #ff8577;
+  /* Barras de rolagem e listas de seleção (o desenho é o mesmo de todos os temas; aqui só as cores). */
+  --scroll-track: #0c0a09; --scroll-track-ff: #0c0a09; --scroll-borda: #0c0a09;
+  --scroll-thumb: linear-gradient(180deg, #e8cd86 0%, #c9a656 40%, #bc0806 100%); --scroll-thumb-ff: #c9a656;
+  --scroll-thumb-hover: linear-gradient(180deg, #f7e6b5 0%, #e8cd86 35%, #e20907 100%);
+  --lista-bg: #161211; --lista-texto: #f7f1ea; --lista-borda: rgba(201, 166, 86, 0.55);
+  --lista-sombra: 0 0 18px rgba(201, 166, 86, 0.18), 0 18px 40px rgba(0, 0, 0, 0.6);
+  --lista-hover: rgba(226, 9, 7, 0.2);
+  --lista-sel-bg: linear-gradient(90deg, #990504, #bc0806 60%, #e20907); --lista-sel-fallback: #bc0806; --lista-sel-texto: #fff;
+  --lista-icone: #c9a656; --lista-check: #e8cd86;
+  accent-color: #bc0806;
 }
 html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
   & ::selection { background: rgba(226, 9, 7, 0.5); color: #fff; }
@@ -8064,6 +8074,36 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
     background: linear-gradient(180deg, #f7e6b5 0%, #e8cd86 35%, #c9a656 70%, #8a6a26 100%); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: 0.28;
   }
   & .app--sidebar-collapsed .sidebar__nav::after { content: none; }
+  /* Listas de seleção: borda dourada ao passar o mouse e ao abrir. */
+  & select:hover:not(:disabled) { border-color: color-mix(in srgb, var(--m93-dourado) 60%, var(--border)); }
+  & select:open { border-color: var(--m93-dourado); box-shadow: 0 0 0 3px rgba(201, 166, 86, 0.22); }
+  & select:not([multiple]):not([size]):hover:not(:disabled)::picker-icon, & select:open::picker-icon { color: var(--m93-dourado-claro); }
+  /* Caixas de marcar e opções redondas: borda dourada; marcadas ficam vermelhas com o ✓ (ou o ponto) dourado.
+     As do calendário mantêm a cor de cada categoria; as chaves liga/desliga têm desenho próprio (abaixo). */
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *) {
+    appearance: none; -webkit-appearance: none; display: inline-grid; place-content: center; flex: none;
+    width: 1.05rem; height: 1.05rem; margin-block: 0; vertical-align: middle; cursor: pointer;
+    border: 1.5px solid var(--m93-dourado); border-radius: 5px; background: var(--surface2);
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  & input[type="radio"]:not(.conta-switch *, .conta-tema__alvo *, .cal-check *) { border-radius: 50%; }
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *)::before {
+    content: ""; width: 0.62rem; height: 0.62rem; transform: scale(0); transition: transform 0.12s ease;
+    background: var(--m93-dourado-claro);
+    clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 86% 8%, 40% 70%);
+  }
+  & input[type="radio"]:not(.conta-switch *, .conta-tema__alvo *, .cal-check *)::before { width: 0.45rem; height: 0.45rem; clip-path: circle(50%); }
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *):checked {
+    background: linear-gradient(135deg, #e20907, #990504); border-color: var(--m93-dourado-claro);
+  }
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *):checked::before { transform: scale(1); }
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *):hover:not(:disabled) { box-shadow: 0 0 0 3px rgba(201, 166, 86, 0.2); }
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *):focus-visible { outline: 2px solid var(--m93-dourado-claro); outline-offset: 2px; }
+  & input:is([type="checkbox"], [type="radio"]):not(.conta-switch *, .conta-tema__alvo *, .cal-check *):disabled { opacity: 0.5; cursor: default; }
+  /* Chaves liga/desliga: ligadas ficam vermelhas com a bolinha dourada. */
+  & .conta-switch input:checked + .conta-switch__track { background: var(--m93-botao); box-shadow: inset 0 0 0 1px var(--m93-dourado); }
+  & .conta-switch input:checked + .conta-switch__track::after { background: linear-gradient(180deg, #f7e6b5, #c9a656); }
+  & .conta-switch input:focus-visible + .conta-switch__track { outline-color: var(--m93-dourado-claro); }
   & .app-loader__spin { border-top-color: var(--m93-vermelho); border-right-color: var(--m93-dourado); }
 }
 .conta-tema__amostra--93 { background: #0c0a09; }
