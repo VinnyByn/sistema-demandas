@@ -8111,3 +8111,28 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
 .conta-tema__amostra--93 i:nth-child(2) { background: linear-gradient(90deg, #e8cd86, #c9a656 28%, #e20907 58%, #990504); }
 .conta-tema__amostra--93 i:nth-child(3) { background: #201a18; box-shadow: inset 0 0 0 1px #3a302b, inset 0 3px 0 #c9a656; }
 .conta-tema__amostra--93 b { background: linear-gradient(90deg, #990504, #bc0806 55%, #e20907); box-shadow: inset 0 -2px 0 #c9a656; }
+
+/* Avisos rápidos (toast) no estilo de cada tema: dentro das janelas (faixa no topo) e soltos na tela. */
+html[data-escuro="preto"]:not([data-theme="light"]):not([data-visual="neon"]) {
+  & .toast { background: #0b0b0c; border-color: #26262a; color: #f2f2f3; }
+  & .toast--in-modal { background: #050506; color: #c6dcff; border-bottom-color: #3d8bfd; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); }
+}
+html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
+  & .toast { background: #201a18; border-color: rgba(201, 166, 86, 0.6); color: #f7e6b5; box-shadow: 0 0 18px rgba(201, 166, 86, 0.15), var(--shadow); }
+  & .toast--in-modal {
+    background: linear-gradient(90deg, #2a0706, #1a0f0d 50%, #2a0706); color: #e8cd86;
+    border-bottom: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55); position: sticky;
+  }
+  & .toast--in-modal::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--m93-faixa); }
+  & .toast__acao { border-color: rgba(201, 166, 86, 0.6); }
+  & .toast__acao:hover { background: rgba(201, 166, 86, 0.15); }
+}
+html[data-visual="neon"] {
+  & .toast { background: #160d2a; border-color: rgba(255, 60, 120, 0.55); color: #fbf0ff; box-shadow: 0 0 22px rgba(255, 60, 120, 0.25), 0 12px 30px rgba(0, 0, 0, 0.5); }
+  & .toast--in-modal {
+    background: linear-gradient(90deg, #1d0b2e, #12081f 50%, #1d0b2e); color: #ff9ec4;
+    border-bottom-color: #ff3c78; box-shadow: 0 4px 18px rgba(255, 60, 120, 0.22); text-shadow: 0 0 8px rgba(255, 60, 120, 0.45);
+  }
+  & .toast__acao { border-color: rgba(255, 60, 120, 0.6); }
+  & .toast__acao:hover { background: rgba(255, 60, 120, 0.18); }
+}
