@@ -342,8 +342,8 @@ html[data-theme="light"] .checklist-item__move-down:disabled {
 html[data-theme="light"] .toast--in-modal {
   background: #fffbeb;
   color: #854d0e;
-  border-bottom-color: #facc15;
-  box-shadow: none;
+  border-color: #facc15;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
 }
 html[data-theme="light"] .confirm-dialog--danger .confirm-dialog__icon {
   color: #b91c1c;
@@ -4052,25 +4052,28 @@ html[data-theme="light"] .pdf-file-btn:hover {
   font-size: 0.9rem;
   text-align: center;
 }
+/* Dentro de uma janela o aviso flutua sobre o cabeçalho, sem empurrar o conteúdo para baixo.
+   Não pega cliques (os botões do cabeçalho continuam funcionando por baixo), só o botão do próprio aviso. */
+.modal__inner { position: relative; }
 .toast--in-modal {
-  position: sticky;
-  top: 0;
-  left: auto;
-  transform: none;
-  z-index: 10;
-  flex-shrink: 0;
-  width: 100%;
-  max-width: none;
+  position: absolute;
+  top: 0.55rem;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: max-content;
+  max-width: min(560px, calc(100% - 9rem));
   margin: 0;
-  border-radius: 0;
-  border-left: none;
-  border-right: none;
-  border-top: none;
-  border-bottom-color: rgba(245, 158, 11, 0.45);
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
   background: #1c2a3d;
   color: #fde68a;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
+.toast--in-modal .toast__acao { pointer-events: auto; }
 
 /* ---------- Modal de demanda: seções recolhíveis ---------- */
 .dem-tom--ok { --tom: #22c55e; }
@@ -8111,3 +8114,28 @@ html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
 .conta-tema__amostra--93 i:nth-child(2) { background: linear-gradient(90deg, #e8cd86, #c9a656 28%, #e20907 58%, #990504); }
 .conta-tema__amostra--93 i:nth-child(3) { background: #201a18; box-shadow: inset 0 0 0 1px #3a302b, inset 0 3px 0 #c9a656; }
 .conta-tema__amostra--93 b { background: linear-gradient(90deg, #990504, #bc0806 55%, #e20907); box-shadow: inset 0 -2px 0 #c9a656; }
+
+/* Avisos rápidos (toast) no estilo de cada tema: dentro das janelas (faixa no topo) e soltos na tela. */
+html[data-escuro="preto"]:not([data-theme="light"]):not([data-visual="neon"]) {
+  & .toast { background: #0b0b0c; border-color: #26262a; color: #f2f2f3; }
+  & .toast--in-modal { background: #050506; color: #c6dcff; border-color: #3d8bfd; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7); }
+}
+html[data-escuro="93"]:not([data-theme="light"]):not([data-visual="neon"]) {
+  & .toast { background: #201a18; border-color: rgba(201, 166, 86, 0.6); color: #f7e6b5; box-shadow: 0 0 18px rgba(201, 166, 86, 0.15), var(--shadow); }
+  & .toast--in-modal {
+    background: linear-gradient(90deg, #2a0706, #1a0f0d 50%, #2a0706); color: #e8cd86;
+    border-color: rgba(201, 166, 86, 0.6); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  }
+  & .toast--in-modal::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--m93-faixa); }
+  & .toast__acao { border-color: rgba(201, 166, 86, 0.6); }
+  & .toast__acao:hover { background: rgba(201, 166, 86, 0.15); }
+}
+html[data-visual="neon"] {
+  & .toast { background: #160d2a; border-color: rgba(255, 60, 120, 0.55); color: #fbf0ff; box-shadow: 0 0 22px rgba(255, 60, 120, 0.25), 0 12px 30px rgba(0, 0, 0, 0.5); }
+  & .toast--in-modal {
+    background: linear-gradient(90deg, #1d0b2e, #12081f 50%, #1d0b2e); color: #ff9ec4;
+    border-color: #ff3c78; box-shadow: 0 0 22px rgba(255, 60, 120, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5); text-shadow: 0 0 8px rgba(255, 60, 120, 0.45);
+  }
+  & .toast__acao { border-color: rgba(255, 60, 120, 0.6); }
+  & .toast__acao:hover { background: rgba(255, 60, 120, 0.18); }
+}
