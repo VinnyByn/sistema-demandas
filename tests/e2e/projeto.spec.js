@@ -344,6 +344,47 @@ test("custo: cada cabo tem especificação (AS-080, AS-120, AS-200, Longo Vão) 
   await expect(page.locator(".custo-lv__dot").first().locator("xpath=..")).toContainText("FO-12 · AS-120");
 });
 
+test("checklist: atividade cancelada sai do progresso, da próxima atividade, do card e do calendário, e não bloqueia a dependente", async ({ app: { page } }) => {
+  await page.evaluate(() => {
+    const d = (n) => addDaysISO(todayISODate(), n);
+    const dem = state.demandas.find((x) => x.id === "p3");
+    dem.cidade = "Betim - BET";
+    dem.checklist = [
+      { id: "a", name: "Levantamento", who: "Vinicius", status: "concluida", done: true, dateConclusao: d(-1), date: d(-1) },
+      { id: "b", name: "Análise do Projeto", who: "Vinicius", status: "afazer", date: d(-2) },
+      { id: "c", name: "Projeto", who: "Vinicius", status: "afazer", date: d(5), dependeDe: "b" },
+    ];
+    delete dem.__isMigrated;
+    openDemandaModal("p3");
+  });
+  await expect(page.locator("#demChecklistFrac")).toHaveText("1/3");
+  // A opção «Cancelada» existe no status da atividade.
+  const linhaB = page.locator('#demChecklistList .checklist-item[data-idx="1"]');
+  await expect(linhaB.locator(".ck-status option")).toHaveText(["A fazer", "Em andamento", "Concluída", "Cancelada"]);
+  await linhaB.locator(".ck-status").selectOption("cancelada");
+  await expect(linhaB).toHaveClass(/is-cancel/);
+  await expect(linhaB.locator(".ck-icone")).toHaveClass(/ck-icone--cancelada/);
+  // Progresso conta só as que valem; a próxima atividade pula a cancelada.
+  await expect(page.locator("#demChecklistFrac")).toHaveText("1/2");
+  await expect(page.locator("#demChecklistNext")).toContainText("Projeto");
+  const r = await page.evaluate(() => {
+    const items = normalizeChecklist(editingChecklist);
+    const b = items.find((x) => x.id === "b");
+    const c = items.find((x) => x.id === "c");
+    return { situacao: checklistItemSituacao(b), atrasada: checklistItemSituacao(b).tom === "late", bloqueio: checklistBloqueadaPor(items, c), done: b.done };
+  });
+  expect(r).toEqual({ situacao: { tom: "cancel", texto: "Cancelada" }, atrasada: false, bloqueio: null, done: false });
+  await page.click("#btnSalvarDemanda");
+  await expect(page.locator("#toast")).toContainText("Demanda salva");
+  // Card: barra e conta sem a cancelada.
+  await expect(page.locator('.card[data-id="p3"] .card__ck-frac')).toHaveText("1/2");
+  await expect(page.locator('.card[data-id="p3"] .card__ck-seg')).toHaveCount(2);
+  // Calendário: a cancelada não aparece, nem com «mostrar concluídos».
+  const nomes = await page.evaluate(() => calEventos({ esteira: "todas", projetista: "", projetos: false, atividades: true, bairros: false, concluidos: true }).map((e) => e.titulo));
+  expect(nomes).not.toContain("Análise do Projeto");
+  expect(nomes).toContain("Projeto");
+});
+
 test("projeto aberto: nome no topo e barra de atalhos que leva a cada seção", async ({ app: { page } }) => {
   await page.evaluate(() => openDemandaModal("p3"));
   await expect(page.locator("#modalDemandaTitle")).toHaveText("Hospital Central");

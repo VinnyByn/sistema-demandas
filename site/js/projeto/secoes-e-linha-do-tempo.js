@@ -557,8 +557,8 @@ function demSecaoResumo(key) {
       return { txt: `${r.liberados}/${r.n} liberados · ${r.pct}%`, tom: r.todosLiberados ? "ok" : "alerta" };
     }
     case "checklist": {
-      const n = editingChecklist.length;
-      if (!n) return { txt: "Sem atividades", tom: "neutro" };
+      const n = checklistAtivas(normalizeChecklist(editingChecklist)).length;
+      if (!editingChecklist.length) return { txt: "Sem atividades", tom: "neutro" };
       const feitas = editingChecklist.filter((it) => it.done).length;
       return { txt: `${feitas}/${n}`, tom: feitas === n ? "ok" : "alerta" };
     }

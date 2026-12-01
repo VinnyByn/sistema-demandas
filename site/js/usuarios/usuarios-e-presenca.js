@@ -1287,8 +1287,8 @@ const HISTORICO_EDICAO_CAMPOS = [
       const items = normalizeChecklist(v);
       if (!items.length) return "—";
       const d = items.filter((it) => it.done).length;
-      const names = items.map((it) => it.name).join(" → ");
-      return `${d}/${items.length} · ${names}`;
+      const names = items.map((it) => (checklistCancelada(it) ? `${it.name} (cancelada)` : it.name)).join(" → ");
+      return `${d}/${checklistAtivas(items).length} · ${names}`;
     },
   },
 ];

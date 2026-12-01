@@ -108,7 +108,7 @@ function calEventos(f = calFiltros()) {
     if (f.atividades && !(encerrada && !f.concluidos)) {
       for (const it of d.checklist || []) {
         const fim = checklistNovaData(it) || isoDatePart(it.date || "");
-        if (!fim || (it.done && !f.concluidos)) continue;
+        if (!fim || checklistCancelada(it) || (it.done && !f.concluidos)) continue;
         if (slugFiltro) {
           const quem = projetistaSlug(it.who || "");
           const dele = quem ? quem === slugFiltro || quem.split(/\s+/)[0] === slugFiltro : daPessoa;
