@@ -52,7 +52,9 @@ test("calendário: resumo, prazos do mês, filtros e lista; clicar abre o projet
   // Hoje vem escolhido: a lista do dia mostra o projeto com prazo atualizado para hoje.
   await expect(page.locator("#calDiaLista")).toContainText("Prazo hoje");
   await expect(page.locator("#calDiaLista")).toContainText("Prazo atualizado");
-  await expect(page.locator(".cal-ev.is-atrasado").first()).toBeVisible();
+  // O atrasado (há 3 dias) só está na grade deste mês quando não cai no mês anterior (ex.: nos dias 1 a 3);
+  // a lista, mais abaixo, confere o atrasado em qualquer data.
+  if (dia(-3).slice(0, 7) === dia(0).slice(0, 7)) await expect(page.locator(".cal-ev.is-atrasado").first()).toBeVisible();
   // Concluídos ficam de fora até pedir.
   await expect(page.locator("#panelCalendario")).not.toContainText("Já concluído");
   await expect(page.locator("#panelCalendario")).not.toContainText("Feita antes");

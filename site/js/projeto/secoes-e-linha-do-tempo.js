@@ -325,7 +325,7 @@ function demSecaoLeituraHtml(key) {
       }
       if (lvVal("demTemLancamento") === "sim") {
         const cabos = (editingLancamentoCabos || [])
-          .map((c) => ({ tipo: c.tipo || "Cabo", m: Number(c.metragem) }))
+          .map((c) => ({ tipo: caboRotulo(c), m: Number(c.metragem) }))
           .filter((c) => Number.isFinite(c.m) && c.m > 0);
         const total = cabos.reduce((acc, c) => acc + c.m, 0);
         let detalhe = `<p class="seg-lv__vazio">Nenhum cabo informado</p>`;

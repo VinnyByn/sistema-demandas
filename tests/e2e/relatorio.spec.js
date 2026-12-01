@@ -131,7 +131,7 @@ test("relatório: custo e portas de cada projeto (colunas, filtro, fichas e CSV)
   await page.locator(".rel-multi--colunas summary").click();
   await page.click('[data-rel-atalho="custo"]');
   const cab = page.locator("#relDetalhe thead");
-  for (const t of ["Valor do projeto (R$)", "Portas novas", "Penetração atual", "Nova penetração", "Valor por porta nova (R$)", "Cabos (tipo e metragem)"]) await expect(cab).toContainText(t);
+  for (const t of ["Valor do projeto (R$)", "Portas novas", "Penetração atual", "Nova penetração", "Valor por porta nova (R$)", "Cabos (tipo, especificação e metragem)"]) await expect(cab).toContainText(t);
   const linhaP1 = linhas(page).filter({ hasText: "Rota IJA x SRS" });
   await expect(linhaP1).toContainText("R$ 2.100,00"); // valor final = projeto + 5%
   await expect(linhaP1).toContainText("25%"); // 50 / 200

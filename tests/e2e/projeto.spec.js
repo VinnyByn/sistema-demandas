@@ -309,6 +309,41 @@ test("projetista fora da lista atual (saiu da equipe) continua no projeto ao abr
   expect([d.responsavel, d.projetistasExtra]).toEqual(["Joana", ["Rodrigo"]]);
 });
 
+test("custo: cada cabo tem especificação (AS-080, AS-120, AS-200, Longo Vão) que vai para o resumo e o relatório", async ({ app: { page } }) => {
+  await page.evaluate(() => {
+    const d = state.demandas.find((x) => x.id === "p3");
+    d.cidade = "Betim - BET";
+    d.custo = { temLevantamento: true, valorProjeto: 1000, temLancamento: true, lancamento: { cabos: [{ id: "c1", tipo: "FO-12", metragem: 300 }] } };
+    delete d.__isMigrated;
+    openDemandaModal("p3");
+  });
+  // Resumo (leitura): sem especificação mostra só o tipo.
+  await expect(page.locator("#lancamentoCabosList")).toBeHidden();
+  await page.evaluate(() => secoesParaEdicao());
+  // Cabo antigo, sem especificação: aparece como «Não informada».
+  const linhas = page.locator("#lancamentoCabosList .lancamento-row");
+  await expect(linhas).toHaveCount(1);
+  await expect(linhas.nth(0).locator(".lancamento-espec option:checked")).toHaveText("Não informada");
+  expect(await linhas.nth(0).locator(".lancamento-espec option").allTextContents()).toEqual(["Não informada", "AS-080", "AS-120", "AS-200", "Longo Vão"]);
+  await linhas.nth(0).locator(".lancamento-espec").selectOption("AS-120");
+  await page.click("#btnAddCabo");
+  await expect(linhas).toHaveCount(2);
+  await linhas.nth(1).locator(".lancamento-tipo").selectOption("FO-24");
+  await linhas.nth(1).locator(".lancamento-espec").selectOption("Longo Vão");
+  await linhas.nth(1).locator(".lancamento-metragem").fill("150");
+  await page.click("#btnSalvarDemanda");
+  await expect(page.locator("#toast")).toContainText("Demanda salva");
+  const r = await page.evaluate(() => {
+    const d = migrateDemanda(state.demandas.find((x) => x.id === "p3"));
+    return { cabos: d.custo.lancamento.cabos.map((c) => [c.tipo, c.espec, c.metragem]), texto: relCabosTexto(d) };
+  });
+  expect(r.cabos).toEqual([["FO-12", "AS-120", 300], ["FO-24", "Longo Vão", 150]]);
+  expect(r.texto).toBe("FO-12 · AS-120: 300 m · FO-24 · Longo Vão: 150 m");
+  // Resumo do levantamento (modo leitura) mostra tipo e especificação.
+  await page.evaluate(() => openDemandaModal("p3"));
+  await expect(page.locator(".custo-lv__dot").first().locator("xpath=..")).toContainText("FO-12 · AS-120");
+});
+
 test("projeto aberto: nome no topo e barra de atalhos que leva a cada seção", async ({ app: { page } }) => {
   await page.evaluate(() => openDemandaModal("p3"));
   await expect(page.locator("#modalDemandaTitle")).toHaveText("Hospital Central");
