@@ -1007,7 +1007,7 @@ function cardPrazoInfo(dm) {
  */
 function checklistAtualEProxima(checklist) {
   const hoje = todayISODate();
-  const pendentes = (checklist || []).filter((it) => !it.done);
+  const pendentes = (checklist || []).filter((it) => !checklistEncerrada(it));
   let atuais = pendentes.filter((it) => normalizeChecklistStatus(it) === "andamento");
   if (!atuais.length) {
     atuais = pendentes.filter((it) => {
@@ -1214,7 +1214,8 @@ function renderCard(d, { canMoveUp = false, canMoveDown = false } = {}) {
     ? `<span class="card__cidade" title="${escapeHtml(cidades)}">${CARD_ICONS.pino}<span>${escapeHtml(cidades)}</span></span>`
     : "";
 
-  const checklist = normalizeChecklist(dmCard.checklist);
+  // No card, as canceladas não entram na barra nem na conta.
+  const checklist = checklistAtivas(normalizeChecklist(dmCard.checklist));
   const feitas = checklist.filter((it) => it.done).length;
   const nComent = Array.isArray(dmCard.comentarios) ? dmCard.comentarios.length : 0;
   const nImg = Array.isArray(dmCard.imagens) ? dmCard.imagens.length : 0;

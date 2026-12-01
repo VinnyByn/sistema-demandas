@@ -225,7 +225,7 @@ function moverProjetoPelaAtividade(it) {
 function cardAtividadeParaConcluir(dm) {
   const items = normalizeChecklist(dm.checklist);
   const { atual } = checklistAtualEProxima(items);
-  return atual || items.find((it) => !it.done) || null;
+  return atual || items.find((it) => !checklistEncerrada(it)) || null;
 }
 
 /** Conclui uma atividade direto pelo card: grava na hora, reagenda dependentes e move de coluna se configurado. */
@@ -237,7 +237,7 @@ function concluirAtividadePeloCard(demId, itemId) {
   const fotos = fotografarDemandas([demId]);
   const lista = normalizeChecklist(dem.checklist);
   const it = lista.find((x) => x.id === itemId);
-  if (!it || it.done) return;
+  if (!it || checklistEncerrada(it)) return;
   const bloqueio = checklistBloqueadaPor(lista, it);
   const concluida = lista.map((x) =>
     x.id === itemId ? { ...x, status: "concluida", done: true, dateConclusao: todayISODate() } : x,
@@ -275,6 +275,7 @@ function checklistPredecessora(items, it) {
 
 /** Fim real da atividade: data de conclusão (se concluída) ou término previsto. */
 function checklistFimEfetivo(it) {
+  if (checklistCancelada(it)) return ""; // cancelada não segura nem empurra as dependentes
   return (it.done && isoDatePart(it.dateConclusao || "")) || checklistNovaData(it) || isoDatePart(it.date || "") || "";
 }
 
@@ -288,13 +289,13 @@ function checklistNovaData(it) {
 /** Atividade pendente que passou do término original — pode ganhar uma nova data. */
 function checklistPodeReprogramar(it) {
   const fim = isoDatePart(it?.date || "");
-  return !!(it && !it.done && fim && todayISODate() > fim);
+  return !!(it && !checklistEncerrada(it) && fim && todayISODate() > fim);
 }
 
 /** Predecessora ainda não concluída de uma atividade pendente (null se liberada). */
 function checklistBloqueadaPor(items, it) {
   const p = checklistPredecessora(items, it);
-  return !it.done && p && !p.done ? p : null;
+  return !checklistEncerrada(it) && p && !checklistEncerrada(p) ? p : null;
 }
 
 /** `id` e tudo que depende dele (direta ou indiretamente) — não podem virar predecessoras dele. */
@@ -342,7 +343,7 @@ function reagendarDependentes(lista) {
   for (let volta = 0; volta < items.length; volta++) {
     let mudou = false;
     for (const it of items) {
-      if (it.done) continue;
+      if (checklistEncerrada(it)) continue;
       const p = it.dependeDe ? byId.get(it.dependeDe) : null;
       if (!p || p.id === it.id) continue;
       const fimP = checklistFimEfetivo(p);
@@ -403,6 +404,7 @@ function checklistItemPrazo(it) {
   if (start && end && start > end) [start, end] = [end, start];
   const hoje = todayISODate();
   const nova = checklistNovaData(it);
+  if (checklistCancelada(it)) return { atrasada: false, texto: "Cancelada" };
   if (it.done) {
     const concl = it.dateConclusao || "";
     if (concl && end && concl > end) {
@@ -450,6 +452,7 @@ function checklistItemPrazo(it) {
  */
 function checklistItemSituacao(it) {
   const status = normalizeChecklistStatus(it);
+  if (status === "cancelada") return { tom: "cancel", texto: "Cancelada" };
   if (status === "concluida") {
     const prazoC = checklistItemPrazo(it);
     if (prazoC.diasAtrasoConclusao) return { tom: "done-late", texto: prazoC.texto };
@@ -498,7 +501,8 @@ function checklistIconBtn(cls, glyph, label) {
 }
 
 function renderChecklistResumo(items) {
-  const n = items.length;
+  // Canceladas ficam de fora da conta (nem pendentes, nem feitas).
+  const n = checklistAtivas(items).length;
   const d = items.filter((it) => it.done).length;
   const pct = n ? Math.round((d / n) * 100) : 0;
   const frac = document.getElementById("demChecklistFrac");
@@ -545,10 +549,12 @@ function renderChecklistProxima(items) {
     return;
   }
   host.hidden = false;
-  const pendente = items.find((it) => !it.done);
+  const pendente = items.find((it) => !checklistEncerrada(it));
   if (!pendente) {
+    const nAtivas = checklistAtivas(items).length;
+    const nCanc = items.length - nAtivas;
     host.classList.add("is-completo");
-    host.innerHTML = `<span class="ck-proxima__ico" aria-hidden="true">✓</span><div><strong>Todas as atividades concluídas</strong><span class="ck-proxima__meta">${items.length} de ${items.length} feitas</span></div>`;
+    host.innerHTML = `<span class="ck-proxima__ico" aria-hidden="true">✓</span><div><strong>Todas as atividades concluídas</strong><span class="ck-proxima__meta">${nAtivas} de ${nAtivas} feitas${nCanc ? ` · ${nCanc} cancelada(s)` : ""}</span></div>`;
     return;
   }
   const sit = checklistItemSituacao(pendente);
@@ -606,7 +612,7 @@ function renderChecklistEditor() {
     li.dataset.idx = String(idx);
     li.className =
       "checklist-item" +
-      (it.done ? "" : " is-off") +
+      (checklistEncerrada(it) ? "" : " is-off") +
       (editing ? " is-editing" : "") +
       ` is-${sit.tom}` +
       (checklistRecemConcluidaId === it.id ? " is-just-done" : "");
@@ -1079,7 +1085,7 @@ function editarChecklistItemPeloGantt(id) {
 }
 
 function renderChecklistGanttToolbar(host, items) {
-  const conta = { done: 0, "done-late": 0, active: 0, late: 0, wait: 0 };
+  const conta = { done: 0, "done-late": 0, active: 0, late: 0, wait: 0, cancel: 0 };
   for (const it of items) conta[checklistItemSituacao(it).tom] += 1;
   const bar = document.createElement("div");
   bar.className = "checklist-gantt__toolbar";
@@ -1091,13 +1097,14 @@ function renderChecklistGanttToolbar(host, items) {
     ["active", "Em andamento"],
     ["late", "Atrasada"],
     ["wait", "A fazer"],
+    ...(conta.cancel ? [["cancel", "Cancelada"]] : []),
   ].forEach(([tom, label]) => {
     const item = document.createElement("span");
     item.className = `checklist-gantt__leg is-${tom}`;
     item.innerHTML = `<i aria-hidden="true"></i>${label} <b>${conta[tom]}</b>`;
     legenda.appendChild(item);
   });
-  const reprogramadas = items.filter((it) => !it.done && checklistNovaData(it)).length;
+  const reprogramadas = items.filter((it) => !checklistEncerrada(it) && checklistNovaData(it)).length;
   if (reprogramadas) {
     const item = document.createElement("span");
     item.className = "checklist-gantt__leg is-nova";

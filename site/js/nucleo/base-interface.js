@@ -7,7 +7,23 @@ const CHECKLIST_STATUS = [
   ["afazer", "A fazer"],
   ["andamento", "Em andamento"],
   ["concluida", "Concluída"],
+  ["cancelada", "Cancelada"],
 ];
+
+/** Cancelada: não é mais feita. Sai das pendências, atrasos e dependências, e não conta no progresso. */
+function checklistCancelada(it) {
+  return normalizeChecklistStatus(it) === "cancelada";
+}
+
+/** Encerrada = concluída ou cancelada (não está mais pendente). */
+function checklistEncerrada(it) {
+  return it?.done === true || checklistCancelada(it);
+}
+
+/** Atividades que contam no progresso (todas, menos as canceladas). */
+function checklistAtivas(items) {
+  return (items || []).filter((it) => !checklistCancelada(it));
+}
 
 function normalizeChecklistStatus(it) {
   const s = String(it?.status || "").trim();
