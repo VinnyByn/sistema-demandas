@@ -356,6 +356,19 @@ function normalizeDiaria(d) {
 }
 
 const TIPOS_CABO = ["FO-06", "FO-12", "FO-24", "FO-36", "FO-48", "FO-72", "FO-144", "Figura 8", "Drop"];
+/** Especificação do cabo (vão), opcional: vazio = não informada (cabos antigos ficam assim). */
+const ESPECS_CABO = ["AS-080", "AS-120", "AS-200", "Longo Vão"];
+
+function normalizeEspecCabo(v) {
+  return ESPECS_CABO.includes(v) ? v : "";
+}
+
+/** "FO-12 · AS-120" (ou só "FO-12" quando a especificação não foi informada). */
+function caboRotulo(c) {
+  const tipo = c?.tipo || "Cabo";
+  const espec = normalizeEspecCabo(c?.espec);
+  return espec ? `${tipo} · ${espec}` : tipo;
+}
 const CUSTO_EXECUCAO_NAO_APLICA = "Não se aplica";
 const CUSTO_EXECUCAO_OPCOES = [
   CUSTO_EXECUCAO_NAO_APLICA,
@@ -468,6 +481,7 @@ function normalizeLancamento(lancamento) {
       return {
         id: c.id || uid(),
         tipo: TIPOS_CABO.includes(c.tipo) ? c.tipo : TIPOS_CABO[0],
+        espec: normalizeEspecCabo(c.espec),
         metragem: Number.isFinite(metragem) ? metragem : "",
       };
     })

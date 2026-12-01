@@ -266,7 +266,7 @@ document.getElementById("demTemPortas")?.addEventListener("change", togglePortas
 document.getElementById("demTemLancamento")?.addEventListener("change", toggleLancamentoFields);
 document.getElementById("btnAddCabo")?.addEventListener("click", () => {
   syncLancamentoCabosFromDom();
-  editingLancamentoCabos.push({ id: uid(), tipo: TIPOS_CABO[0], metragem: "" });
+  editingLancamentoCabos.push({ id: uid(), tipo: TIPOS_CABO[0], espec: "", metragem: "" });
   renderLancamentoCabos();
 });
 

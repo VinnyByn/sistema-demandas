@@ -3690,7 +3690,7 @@ html[data-theme="light"] .comment-asana--sim { color: #9b1c1c; border-color: #f5
 }
 .lancamento-list { display: flex; flex-direction: column; gap: 0.65rem; }
 .lancamento-row {
-  display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; align-items: end;
+  display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.5rem; align-items: end;
   padding: 0.65rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
 }
 .field--compact span { font-size: 0.78rem; }

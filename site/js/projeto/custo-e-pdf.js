@@ -213,7 +213,9 @@ function applyPdfCustoToForm(parsed, selecao = pdfSelecao) {
   }
   if (cabosSel.length) {
     document.getElementById("demTemLancamento").value = "sim";
-    editingLancamentoCabos = cabosSel.map((c) => ({ id: uid(), tipo: c.tipo, metragem: c.metragem }));
+    // O PDF não traz a especificação: aproveita a que já estava no cabo do mesmo tipo.
+    const especAntes = new Map(readLancamentoCabosFromDom().filter((c) => c.espec).map((c) => [c.tipo, c.espec]));
+    editingLancamentoCabos = cabosSel.map((c) => ({ id: uid(), tipo: c.tipo, espec: especAntes.get(c.tipo) || "", metragem: c.metragem }));
     toggleLancamentoFields();
     renderLancamentoCabos();
     recalcTotalMetragem();
@@ -385,7 +387,7 @@ function toggleLancamentoFields() {
   const det = document.getElementById("lancamentoDetalhes");
   if (det) det.classList.toggle("is-hidden", !tem);
   if (tem && !editingLancamentoCabos.length) {
-    editingLancamentoCabos = [{ id: uid(), tipo: TIPOS_CABO[0], metragem: "" }];
+    editingLancamentoCabos = [{ id: uid(), tipo: TIPOS_CABO[0], espec: "", metragem: "" }];
     renderLancamentoCabos();
   }
 }
@@ -430,12 +432,14 @@ function readLancamentoCabosFromDom() {
   const rows = [];
   document.querySelectorAll("#lancamentoCabosList .lancamento-row").forEach((row) => {
     const tipo = row.querySelector(".lancamento-tipo")?.value;
+    const espec = row.querySelector(".lancamento-espec")?.value;
     const raw = row.querySelector(".lancamento-metragem")?.value;
     const parsed = raw === "" ? "" : parseNumBrInput(raw);
     const metragem = parsed === "" ? "" : Number(parsed);
     rows.push({
       id: row.dataset.id || uid(),
       tipo: TIPOS_CABO.includes(tipo) ? tipo : TIPOS_CABO[0],
+      espec: normalizeEspecCabo(espec),
       metragem: Number.isFinite(metragem) ? metragem : "",
     });
   });
@@ -453,10 +457,11 @@ function renderLancamentoCabos() {
   const list = document.getElementById("lancamentoCabosList");
   if (!list) return;
   if (document.getElementById("demTemLancamento")?.value === "sim" && editingLancamentoCabos.length === 0) {
-    editingLancamentoCabos = [{ id: uid(), tipo: TIPOS_CABO[0], metragem: "" }];
+    editingLancamentoCabos = [{ id: uid(), tipo: TIPOS_CABO[0], espec: "", metragem: "" }];
   }
   list.innerHTML = "";
   const opts = TIPOS_CABO.map((t) => `<option value="${t}">${t}</option>`).join("");
+  const optsEspec = `<option value="">Não informada</option>` + ESPECS_CABO.map((t) => `<option value="${t}">${t}</option>`).join("");
 
   editingLancamentoCabos.forEach((cabo, idx) => {
     const row = document.createElement("div");
@@ -468,18 +473,26 @@ function renderLancamentoCabos() {
         <select class="lancamento-tipo">${opts}</select>
       </label>
       <label class="field field--compact">
+        <span>Especificação</span>
+        <select class="lancamento-espec">${optsEspec}</select>
+      </label>
+      <label class="field field--compact">
         <span>Metragem (m)</span>
         <input type="text" inputmode="decimal" class="lancamento-metragem input-br-int" placeholder="0" autocomplete="off" />
       </label>
       <button type="button" class="icon-btn lancamento-remove" aria-label="Remover cabo">×</button>
     `;
     row.querySelector(".lancamento-tipo").value = TIPOS_CABO.includes(cabo.tipo) ? cabo.tipo : TIPOS_CABO[0];
+    row.querySelector(".lancamento-espec").value = normalizeEspecCabo(cabo.espec);
     const elMet = row.querySelector(".lancamento-metragem");
     elMet.value =
       cabo.metragem === "" ? "" : formatBr().formatIntegerBr?.(cabo.metragem) ?? cabo.metragem;
     elMet.addEventListener("blur", () => formatInputBrOnBlur(elMet));
 
     row.querySelector(".lancamento-tipo").addEventListener("change", () => {
+      syncLancamentoCabosFromDom();
+    });
+    row.querySelector(".lancamento-espec").addEventListener("change", () => {
       syncLancamentoCabosFromDom();
     });
     row.querySelector(".lancamento-metragem").addEventListener("input", recalcTotalMetragem);

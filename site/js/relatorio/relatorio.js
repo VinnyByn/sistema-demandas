@@ -159,7 +159,7 @@ function relCabosTexto(d) {
   if (!c.temLancamento) return "";
   return (c.lancamento?.cabos || [])
     .filter((x) => relNumOuZero(x.metragem) > 0)
-    .map((x) => `${x.tipo}: ${relNumero(x.metragem, 2)} m`)
+    .map((x) => `${caboRotulo(x)}: ${relNumero(x.metragem, 2)} m`)
     .join(" · ");
 }
 
@@ -231,7 +231,7 @@ const REL_COLUNAS = [
   { key: "novaPenetracao", grupo: "Portas", label: "Nova penetração", num: (d) => relNumOuZero(relCusto(d).novaPenetracao), pct: true, semSoma: true },
   { key: "valorPorPorta", grupo: "Portas", label: "Valor por porta nova (R$)", num: (d) => relNumOuZero(relCusto(d).valorPorPortaNova), moeda: true, semSoma: true },
   { key: "metragem", grupo: "Lançamento de cabo", label: "Metragem total (m)", num: (d) => demandaMetragemLancamento(d), casas: 2 },
-  { key: "cabos", longo: true, grupo: "Lançamento de cabo", label: "Cabos (tipo e metragem)", val: relCabosTexto },
+  { key: "cabos", longo: true, grupo: "Lançamento de cabo", label: "Cabos (tipo, especificação e metragem)", val: relCabosTexto },
   { key: "bairrosLiberacao", grupo: "Bairros", label: "Liberação", val: (d) => bairrosSituacaoTexto(demandaBairrosResumo(d)) },
   { key: "bairrosLiberados", grupo: "Bairros", label: "Bairros liberados", val: (d) => relBairrosFracao(d) },
   { key: "bairrosNomes", longo: true, grupo: "Bairros", label: "Bairros", val: relBairrosNomes },
@@ -915,7 +915,7 @@ function relFichaHtml(d) {
   const lancamento =
     c.temLancamento && cabos.length
       ? `<section class="rel-ficha__secao"><h4>Lançamento de cabo</h4><dl>` +
-        cabos.map((x) => item(x.tipo, `${relNumero(x.metragem, 2)} m`)).join("") +
+        cabos.map((x) => item(caboRotulo(x), `${relNumero(x.metragem, 2)} m`)).join("") +
         item("Total", `${relNumero(c.lancamento.totalMetragem || 0, 2)} m`) +
         `</dl></section>`
       : "";
