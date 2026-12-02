@@ -232,3 +232,39 @@ test("filtro com nome grande fica numa linha só, com «…», e a lista mostra 
   );
   expect(errados).toEqual([]);
 });
+
+test("esteira: clicar e arrastar no espaço vazio rola para os lados; em cima do card não", async ({ app: { page } }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  const board = page.locator("#boardEsteira");
+  await expect(board.locator(".column").first()).toBeVisible();
+  const pos = () => board.evaluate((b) => b.scrollLeft);
+  expect(await board.evaluate((b) => b.scrollWidth > b.clientWidth)).toBe(true);
+
+  // Arrasta pelo título de uma coluna (espaço vazio): a esteira anda para o lado.
+  const titulo = board.locator(".column__title").first();
+  const caixa = await titulo.boundingBox();
+  await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(caixa.x + caixa.width / 2 - 120, caixa.y + caixa.height / 2, { steps: 6 });
+  await expect(board).toHaveClass(/is-arrastando/);
+  await page.mouse.move(caixa.x + caixa.width / 2 - 260, caixa.y + caixa.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(board).not.toHaveClass(/is-arrastando/);
+  const andou = await pos();
+  expect(andou).toBeGreaterThan(200);
+  await expect(page.locator("#modalDemanda")).toBeHidden();
+
+  // Um clique comum (sem arrastar) não mexe.
+  await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+  expect(await pos()).toBe(andou);
+
+  // Em cima de um card, o arraste é do card (mudar de coluna), não da esteira.
+  await board.evaluate((b) => (b.scrollLeft = 0));
+  const card = board.locator(".card").first();
+  const c = await card.boundingBox();
+  await page.mouse.move(c.x + 20, c.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(c.x - 150, c.y + 20, { steps: 6 });
+  await expect(board).not.toHaveClass(/is-arrastando/);
+  await page.mouse.up();
+});

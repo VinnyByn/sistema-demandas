@@ -94,6 +94,58 @@ function initEsteiraBoardDragScroll() {
   document.addEventListener("drop", endDrag);
 }
 
+/**
+ * Clicar e arrastar num espaço vazio da esteira (fundo, cabeçalho ou área livre das colunas) rola para os lados,
+ * como puxar a tela. Em cima de card, botão ou campo nada muda (o card continua sendo arrastado para outra coluna).
+ * Só com mouse: no celular e no touchpad o deslizar do próprio aparelho já faz isso.
+ */
+const ESTEIRA_ARRASTE_IGNORA = ".card, button, a, input, select, textarea, label, summary, [contenteditable], [draggable='true']";
+function initEsteiraArrastarParaRolar() {
+  const panel = document.getElementById("panelEsteira");
+  if (!panel || panel.dataset.arrastarParaRolar) return;
+  panel.dataset.arrastarParaRolar = "1";
+  let arraste = null;
+
+  panel.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const alvo = e.target instanceof Element ? e.target : null;
+    const board = alvo?.closest(".board");
+    if (!board || !panel.contains(board) || alvo.closest(ESTEIRA_ARRASTE_IGNORA)) return;
+    if (board.scrollWidth <= board.clientWidth + 1) return; // tudo cabe na tela: nada para rolar
+    arraste = { board, id: e.pointerId, x: e.clientX, inicio: board.scrollLeft, movendo: false };
+  });
+
+  document.addEventListener("pointermove", (e) => {
+    if (!arraste || e.pointerId !== arraste.id) return;
+    const dx = e.clientX - arraste.x;
+    if (!arraste.movendo) {
+      if (Math.abs(dx) < 5) return; // um clique comum não vira arraste
+      arraste.movendo = true;
+      arraste.board.classList.add("is-arrastando");
+      window.getSelection?.()?.removeAllRanges();
+    }
+    arraste.board.scrollLeft = arraste.inicio - dx;
+    e.preventDefault();
+  });
+
+  const terminar = () => {
+    if (!arraste) return;
+    const { board, movendo } = arraste;
+    arraste = null;
+    board.classList.remove("is-arrastando");
+    if (!movendo) return;
+    // Soltar o mouse depois de arrastar não pode valer como clique (abriria o que estiver embaixo).
+    const engolirClique = (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    window.addEventListener("click", engolirClique, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", engolirClique, { capture: true }), 0);
+  };
+  document.addEventListener("pointerup", terminar);
+  document.addEventListener("pointercancel", terminar);
+}
+
 /* ---------- Board (fila geral + esteira unificada) ---------- */
 const BOARD_ATRIBUIDOS = "*";
 
