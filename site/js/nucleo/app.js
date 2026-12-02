@@ -183,6 +183,7 @@ updateEsteiraTabLabel();
 initEsteiraFilters();
 
 initEsteiraBoardDragScroll();
+initEsteiraArrastarParaRolar();
 
 initNotifMenu();
 

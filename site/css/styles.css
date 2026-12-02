@@ -8185,3 +8185,11 @@ html[data-menos-animacao="1"] .usuarios-online__dot { animation: none; }
 .usuarios-entradas__lista time { font-variant-numeric: tabular-nums; }
 .usuarios-entradas__lista span { color: var(--muted); text-align: right; }
 .usuarios-historico__mais { margin-top: 0.5rem; }
+
+/* Esteira: clicar e arrastar no espaço vazio rola para os lados (a mãozinha avisa que dá). */
+@media (hover: hover) and (pointer: fine) {
+  .board { cursor: grab; }
+  .board :is(button, a, input, select, textarea, label, summary) { cursor: pointer; }
+  .board :is(input[type="text"], input[type="search"], textarea) { cursor: text; }
+  .board.is-arrastando, .board.is-arrastando * { cursor: grabbing !important; user-select: none; }
+}
