@@ -1,4 +1,5 @@
 // Backup na nuvem: formato do JSON, nome do arquivo e rotação dos 30 mais recentes (Storage simulado, banco real).
+import "./helpers/ambiente.mjs"; // antes dos outros: define o administrador principal de teste
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { criarBancoDeTeste } from "./helpers/supabase-pglite.mjs";

@@ -44,7 +44,7 @@ for (const tema of ["dark", "light", "neon", "preto", "93"]) {
     await page.evaluate(() => document.getElementById("modalRelatorio")?.close());
 
     await page.evaluate(() => {
-      DemandasAuth.currentUser = () => ({ email: "vinicius.morais@soumaster.com.br", displayName: "" });
+      DemandasAuth.currentUser = () => ({ email: "vinicius.morais@example.com", displayName: "" });
       DemandasRoles.setDisabledMap({ "duda.lima@x.com": true });
       DemandasRoles.setRolesMap({ "bia.souza@x.com": "projetista", "caio.rocha@x.com": "visibilidade", "duda.lima@x.com": "projetista" });
       openUsuariosModal();

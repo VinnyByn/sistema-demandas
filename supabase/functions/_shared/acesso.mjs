@@ -5,7 +5,18 @@
  */
 import { normalizarEmail } from "./email.mjs";
 
-const ADMIN_SEED = "vinicius.morais@soumaster.com.br";
+/**
+ * E-mail do administrador principal: vem do segredo ADMIN_PRINCIPAL_EMAIL das Edge Functions (o repositório é público,
+ * então ele não fica escrito aqui). Sem o segredo, ninguém é "principal" — o administrador continua admin pela lista de papéis.
+ */
+function lerSegredo(nome) {
+  try {
+    return globalThis.Deno?.env?.get?.(nome) ?? globalThis.process?.env?.[nome] ?? "";
+  } catch {
+    return "";
+  }
+}
+const ADMIN_SEED = normalizarEmail(lerSegredo("ADMIN_PRINCIPAL_EMAIL"));
 const PAPEIS_ADMIN = ["admin", "administrador", "administrator"];
 const PAPEIS_ESCRITA = ["projetista"];
 
@@ -42,7 +53,7 @@ function acessoPorMeta(meta, email) {
 
   if (!emailNormalizado) return semAcesso;
   // O admin principal ignora desabilitado e removido, para o sistema nunca ficar sem quem corrija os papéis.
-  if (emailNormalizado === ADMIN_SEED) {
+  if (ADMIN_SEED && emailNormalizado === ADMIN_SEED) {
     return { ...identidade, papel: "admin", desabilitado: false, temAcesso: true, podeEscrever: true, admin: true };
   }
 
@@ -67,7 +78,7 @@ async function lerAcesso(email, lerMeta) {
   try {
     meta = await lerMeta();
   } catch (erro) {
-    if (emailNormalizado !== ADMIN_SEED) throw erro;
+    if (!ADMIN_SEED || emailNormalizado !== ADMIN_SEED) throw erro;
   }
   return acessoPorMeta(meta || {}, emailNormalizado);
 }

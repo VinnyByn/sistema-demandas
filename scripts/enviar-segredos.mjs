@@ -2,7 +2,7 @@
 // Uso: npm run segredos
 import { spawnSync } from "node:child_process";
 
-const SEGREDOS_DAS_FUNCOES = ["ASANA_TOKEN", "BACKUP_CRON_SEGREDO"];
+const SEGREDOS_DAS_FUNCOES = ["ASANA_TOKEN", "BACKUP_CRON_SEGREDO", "ADMIN_PRINCIPAL_EMAIL"];
 
 const faltando = SEGREDOS_DAS_FUNCOES.filter((nome) => !process.env[nome]);
 if (faltando.length) {

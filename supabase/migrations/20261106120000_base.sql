@@ -100,9 +100,11 @@ returns boolean language sql immutable set search_path = '' as $$
   )
 $$;
 
+-- O e-mail do administrador principal não fica no código (o repositório é público): mora no cofre do Supabase.
+-- Para definir: select vault.create_secret('email-do-admin', 'admin_principal_email');
 create or replace function public.acesso_principal_email()
-returns text language sql immutable set search_path = '' as $$
-  select 'vinicius.morais@soumaster.com.br'::text
+returns text language sql stable security definer set search_path = '' as $$
+  select nullif(lower(btrim(s.decrypted_secret)), '') from vault.decrypted_secrets s where s.name = 'admin_principal_email' limit 1
 $$;
 
 -- Mesma regra de _shared/acesso.mjs e de user-roles.js. Devolve '' | 'leitura' | 'escrita' | 'admin'.

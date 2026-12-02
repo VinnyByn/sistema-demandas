@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { ADMIN_TESTE } from "./ambiente.mjs";
 
 const PASTA_MIGRATIONS = fileURLToPath(new URL("../../../supabase/migrations/", import.meta.url));
 const TABELAS = "public.demandas, public.sistema_meta, public.sistema_backups, public.acessos_historico, public.asana_story_vinculos, public.asana_envios, public.asana_anexos, public.asana_webhooks";
@@ -35,6 +36,9 @@ const O_QUE_O_SUPABASE_TRAZ = `
   grant usage on schema storage to authenticated;
   grant select on storage.objects to authenticated;
   create publication supabase_realtime;
+  -- Cofre (Vault): o e-mail do administrador principal mora aqui, não no código.
+  create schema vault;
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
   grant usage on schema public to anon, authenticated, service_role;
   -- Como no Supabase: tudo que nasce em public já vem aberto para a chave pública. Sem isto, um revoke esquecido passaria aqui e ficaria aberto lá.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -48,6 +52,7 @@ const migrationsAplicaveis = () =>
 async function criarBancoDeTeste() {
   const db = new PGlite();
   await db.exec(O_QUE_O_SUPABASE_TRAZ);
+  await db.query(`insert into vault.decrypted_secrets (name, decrypted_secret) values ('admin_principal_email', $1)`, [ADMIN_TESTE]);
   for (const vez of [1, 2]) {
     void vez; // duas vezes de propósito: a migration precisa poder ser reaplicada sem erro
     for (const arquivo of migrationsAplicaveis()) await db.exec(fs.readFileSync(path.join(PASTA_MIGRATIONS, arquivo), "utf8"));

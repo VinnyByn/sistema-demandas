@@ -1,5 +1,6 @@
 // Adaptador de logins sobre o Supabase Auth (_shared/contas-supabase.mjs): tradução de erros,
 // paginação e a requisição que realmente sai (biblioteca oficial com `fetch` simulado).
+import "./helpers/ambiente.mjs"; // antes dos outros: define o administrador principal de teste
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GoTrueAdminApi } from "@supabase/auth-js";

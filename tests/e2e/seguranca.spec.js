@@ -256,9 +256,9 @@ test.describe("HTML gravado nos campos", () => {
     await page.evaluate(
       ({ email, dem, excluida, arquivada, b2b, fim }) => {
         const marcaNome = window.__marca;
-        DemandasAuth.currentUser = () => ({ email: "vinicius.morais@soumaster.com.br", displayName: marcaNome("auth.nome") });
-        DemandasRoles.definirAdminPrincipal("vinicius.morais@soumaster.com.br");
-        DemandasRoles.setRolesMap({ "vinicius.morais@soumaster.com.br": "admin", [email]: "projetista", "bia@x.com": "projetista" });
+        DemandasAuth.currentUser = () => ({ email: "vinicius.morais@example.com", displayName: marcaNome("auth.nome") });
+        DemandasRoles.definirAdminPrincipal("vinicius.morais@example.com");
+        DemandasRoles.setRolesMap({ "vinicius.morais@example.com": "admin", [email]: "projetista", "bia@x.com": "projetista" });
         DemandasRoles.setNamesMap({ [email]: marcaNome("usuario.nome"), "bia@x.com": marcaNome("bia.nome") });
         DemandasRoles.setRegionalsMap({ [email]: marcaNome("usuario.regional") });
         DemandasRoles.setDisabledMap({});
@@ -292,7 +292,7 @@ test.describe("HTML gravado nos campos", () => {
           diarias: [{ id: marcaNome("diaria.id"), titulo: marcaNome("diaria.titulo"), descricao: marcaNome("diaria.desc"), responsavel: "Vinicius" }],
           projetistas: { Vinicius: { texto: marcaNome("projetista.texto"), demandaId: marcaNome("projetista.demanda"), desde: marcaNome("projetista.desde") } },
           metasEtapa: { operacional: { novo: marcaNome("meta.valor") } },
-          filtrosSalvos: { "vinicius,morais@soumaster,com,br": [{ id: marcaNome("filtro.id"), nome: marcaNome("filtro.nome"), linha: "operacional", resumo: marcaNome("filtro.resumo") }] },
+          filtrosSalvos: { "vinicius,morais@example,com": [{ id: marcaNome("filtro.id"), nome: marcaNome("filtro.nome"), linha: "operacional", resumo: marcaNome("filtro.resumo") }] },
         });
       },
       {
@@ -404,6 +404,7 @@ testePuro("visitante sem login: nada da equipe no console nem nas variáveis glo
   const globais = await page.evaluate(() => ({ email: window.DEMANDAS_ADMIN_EMAIL, seed: window.DEMANDAS_ROLES_SEED, papeis: DemandasRoles.getRolesMap(), copia: DemandasNuvem.loadLocal() }));
   esperar(globais).toEqual({ email: "", seed: {}, papeis: {}, copia: null });
   esperar(saida.join("\n")).not.toContain("soumaster");
+  esperar(saida.join("\n")).not.toContain("vinicius.morais");
 });
 
 testePuro("restos da versão antiga são apagados do navegador", async ({ page }) => {

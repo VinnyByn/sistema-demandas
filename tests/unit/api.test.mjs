@@ -1,4 +1,5 @@
 // Função `api` e webhook do Asana: quem pode o quê, o formato dos erros e a assinatura (banco real, Asana simulado).
+import "./helpers/ambiente.mjs"; // antes dos outros: define o administrador principal de teste
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -7,7 +8,7 @@ import { responderApi } from "../../supabase/functions/_shared/api.mjs";
 import { responderWebhookAsana } from "../../supabase/functions/_shared/asana-webhook.mjs";
 import { ASANA_PROJETOS } from "../../supabase/functions/_shared/asana/constantes.mjs";
 
-const SEED = "vinicius.morais@soumaster.com.br";
+const SEED = "vinicius.morais@example.com";
 const PROJ = ASANA_PROJETOS[1].gid;
 const META = {
   roles: { [SEED]: "admin", "ana@x.com": "admin", "bia@x.com": "projetista", "caio@x.com": "visibilidade", "duda@x.com": "projetista" },

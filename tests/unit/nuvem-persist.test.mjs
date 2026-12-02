@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { criarBancoDeTeste } from "./helpers/supabase-pglite.mjs";
 import { carregarApp, aguardar, esperar } from "./helpers/app-nuvem.mjs";
 
-const SEED = "vinicius.morais@soumaster.com.br";
+const SEED = "vinicius.morais@example.com";
 const META = {
   diarias: [],
   projetistas: {},

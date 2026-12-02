@@ -1,4 +1,5 @@
 // Acesso no servidor (_shared/acesso.mjs) e regras de criação/consulta de login (_shared/contas.mjs).
+import "./helpers/ambiente.mjs"; // antes dos outros: define o administrador principal de teste
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ import { carregarApp } from "./helpers/app-nuvem.mjs";
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
 const ler = (arquivo) => fs.readFileSync(path.join(RAIZ, arquivo), "utf8");
 
-const SEED = "vinicius.morais@soumaster.com.br";
+const SEED = "vinicius.morais@example.com";
 const META = {
   roles: {
     "ana@x.com": "admin",
@@ -50,7 +51,7 @@ test("acesso segue o doc meta: papel, desabilitado e removido", () => {
 test("nome do autor vem do nome salvo pelo admin, senão do e-mail (igual ao app)", () => {
   assert.equal(acessoPorMeta(META, "bia@x.com").nome, "Bia Projetos");
   assert.equal(acessoPorMeta(META, "adm.off@x.com").nome, "Adm Off");
-  assert.equal(nomeDoEmail("joao.bosco@soumaster.com.br"), "Joao Bosco");
+  assert.equal(nomeDoEmail("joao.bosco@example.com"), "Joao Bosco");
 });
 
 test("nome a partir do e-mail respeita acentos (regressão: \\b\\w transformava João em JoãO)", () => {
@@ -103,7 +104,7 @@ test("criar login: com senha, sem senha (convite) e e-mail que já tinha login",
 
 test("e-mails comuns passam na validação (regressão: um caractere sobrando na regex rejeitava quase todos)", async () => {
   const auth = authFalso();
-  for (const email of ["x@gmail.com", "ana.souza@soumaster.com.br", "a+b@dominio.org", "Maiusculo@Email.COM"]) {
+  for (const email of ["x@gmail.com", "ana.souza@example.com", "a+b@dominio.org", "Maiusculo@Email.COM"]) {
     assert.equal((await criarContaLogin({ auth, email })).criada, true, email);
   }
   for (const email of ["sem-arroba", "a@b", "a b@x.com", "@x.com", ""]) {
@@ -186,17 +187,38 @@ test("situação dos logins: lista vazia nem consulta o provedor", async () => {
   assert.equal(consultou, false);
 });
 
-test("o administrador principal é o mesmo no banco e nas funções, e o e-mail dele não está no site público", () => {
-  const emails = {
-    "migration base": ler("supabase/migrations/20261106120000_base.sql").match(/select '([^']+)'::text/)?.[1],
-    "_shared/acesso.mjs": ler("supabase/functions/_shared/acesso.mjs").match(/ADMIN_SEED = "([^"]+)"/)?.[1],
-  };
-  assert.ok(Object.values(emails).every(Boolean), JSON.stringify(emails));
-  assert.equal(new Set(Object.values(emails)).size, 1, JSON.stringify(emails));
+test("o e-mail do administrador principal não está escrito no código (banco, funções, site): vem do cofre e dos segredos", () => {
+  const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/;
+  // Banco: a função lê o cofre (Vault); funções do servidor: leem o segredo ADMIN_PRINCIPAL_EMAIL.
+  for (const arquivo of fs.readdirSync(path.join(RAIZ, "supabase/migrations"))) {
+    const sql = ler(`supabase/migrations/${arquivo}`);
+    const corpo = sql.match(/function public\.acesso_principal_email\(\)[\s\S]*?\$\$([\s\S]*?)\$\$/)?.[1];
+    if (corpo) assert.match(corpo, /vault\.decrypted_secrets[\s\S]*admin_principal_email/, arquivo);
+    if (corpo) assert.doesNotMatch(corpo, email, arquivo);
+  }
+  const funcoes = ler("supabase/functions/_shared/acesso.mjs");
+  assert.match(funcoes, /lerSegredo\("ADMIN_PRINCIPAL_EMAIL"\)/);
+  assert.doesNotMatch(funcoes.split("\n").filter((l) => !l.trim().startsWith("*") && !l.trim().startsWith("//")).join("\n"), email);
+  // Site público: nem o e-mail de teste aparece lá.
   const site = path.join(RAIZ, "site");
   for (const entrada of fs.readdirSync(site, { recursive: true })) {
     const arquivo = path.join(site, String(entrada));
     if (fs.statSync(arquivo).isFile() && /\.(js|html|css|json)$/.test(arquivo)) assert.equal(fs.readFileSync(arquivo, "utf8").includes(ADMIN_SEED), false, arquivo);
+  }
+});
+
+test("sem o segredo ADMIN_PRINCIPAL_EMAIL ninguém vira administrador principal (nem o e-mail vazio)", async () => {
+  const anterior = process.env.ADMIN_PRINCIPAL_EMAIL;
+  delete process.env.ADMIN_PRINCIPAL_EMAIL;
+  try {
+    const mod = await import(`../../supabase/functions/_shared/acesso.mjs?sem-segredo=${Date.now()}`);
+    assert.equal(mod.ADMIN_SEED, "");
+    assert.equal(mod.acessoPorMeta({}, ADMIN_SEED).temAcesso, false, "sem o segredo, o e-mail do admin só vale pela lista de papéis");
+    assert.equal(mod.acessoPorMeta({ roles: { [ADMIN_SEED]: "admin" } }, ADMIN_SEED).admin, true);
+    assert.equal(mod.acessoPorMeta({}, "").temAcesso, false);
+    await assert.rejects(mod.lerAcesso(ADMIN_SEED, async () => { throw new Error("fora do ar"); }));
+  } finally {
+    process.env.ADMIN_PRINCIPAL_EMAIL = anterior;
   }
 });
 

@@ -1,7 +1,7 @@
 // Aba Usuários: situação do login (função listarContasLogin) e histórico de acessos, com dados simulados.
 const { test, expect } = require("./app");
 
-const EU = "vinicius.morais@soumaster.com.br";
+const EU = "vinicius.morais@example.com";
 
 test.beforeEach(async ({ app: { page } }) => {
   await page.evaluate((eu) => {
@@ -17,7 +17,7 @@ test("mostra último acesso, quem nunca entrou e oferece criar login para quem n
     usuariosContasLogin = {
       "bia.souza@x.com": { existe: true, ultimoLogin: "2026-11-03T10:00:00.000Z" },
       "caio.rocha@x.com": { existe: false },
-      "vinicius.morais@soumaster.com.br": { existe: true, ultimoLogin: "" },
+      "vinicius.morais@example.com": { existe: true, ultimoLogin: "" },
     };
     renderUsuariosPanel();
   });
