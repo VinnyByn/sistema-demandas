@@ -58,8 +58,10 @@ test("catálogo: a chave pública não executa nem lê nada; o usuário logado s
   assert.deepEqual(funcoes.rows.filter((f) => f.logado).map((f) => f.nome).sort(), [
     "acesso_admin_principal",
     "acesso_nivel",
+    "acesso_registrar_uso",
     "acessos_historico_registrar",
     "acessos_salvar",
+    "acessos_salvar_e_registrar",
     "demanda_excluir",
     "demanda_presenca",
     "demanda_salvar",
@@ -75,7 +77,7 @@ test("catálogo: a chave pública não executa nem lê nada; o usuário logado s
   assert.deepEqual(tabelas.rows.filter((t) => !t.rls).map((t) => t.nome), [], "tabela sem RLS");
   assert.deepEqual(tabelas.rows.filter((t) => t.anon).map((t) => t.nome), [], "chave pública alcança");
   assert.deepEqual(tabelas.rows.filter((t) => t.logado_grava).map((t) => t.nome), [], "logado grava direto");
-  assert.deepEqual(tabelas.rows.filter((t) => t.logado_le).map((t) => t.nome).sort(), ["acessos_historico", "demandas", "sistema_backups", "sistema_meta"]);
+  assert.deepEqual(tabelas.rows.filter((t) => t.logado_le).map((t) => t.nome).sort(), ["acessos_entradas", "acessos_historico", "acessos_visto", "demandas", "sistema_backups", "sistema_meta"]);
 
   const sequencias = await banco.db.query(`select c.relname as nome from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind = 'S' and (has_sequence_privilege('anon', c.oid, 'usage') or has_sequence_privilege('authenticated', c.oid, 'usage'))`);
@@ -96,6 +98,7 @@ test("virar admin pelas funções de acesso: recusado para quem não é admin, e
     ["meta_salvar", { p_campos: { disabledUsers: {} } }],
     ["meta_salvar", { p_campos: { purgedUsers: { "ana@x.com": true } } }],
     ["acessos_historico_registrar", { p_entradas: [{ alvo, acao: "papel", para: "admin" }] }],
+    ["acessos_salvar_e_registrar", { p_campos: { roles: { [alvo]: "admin" } } }],
   ];
   for (const email of SEM_ADMIN) {
     const cliente = await como(email);

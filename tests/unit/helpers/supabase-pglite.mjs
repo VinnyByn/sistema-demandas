@@ -10,7 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { ADMIN_TESTE } from "./ambiente.mjs";
 
 const PASTA_MIGRATIONS = fileURLToPath(new URL("../../../supabase/migrations/", import.meta.url));
-const TABELAS = "public.demandas, public.sistema_meta, public.sistema_backups, public.acessos_historico, public.asana_story_vinculos, public.asana_envios, public.asana_anexos, public.asana_webhooks";
+const TABELAS = "public.demandas, public.sistema_meta, public.sistema_backups, public.acessos_historico, public.asana_story_vinculos, public.asana_envios, public.asana_anexos, public.asana_webhooks, public.acessos_visto, public.acessos_entradas";
 
 const O_QUE_O_SUPABASE_TRAZ = `
   create role anon nologin;
@@ -88,9 +88,10 @@ async function criarBancoDeTeste() {
       const parametros = chaves.map((chave) => {
         const valor = args[chave];
         if (valor === null || valor === undefined) return `${chave} => null`;
-        valores.push(typeof valor === "string" ? valor : JSON.stringify(valor));
-        // Texto sem tipo, como o PostgREST faz: quem decide é a assinatura da função (text, uuid...).
-        return `${chave} => $${valores.length}${typeof valor === "string" ? "" : "::jsonb"}`;
+        // Texto, número e verdadeiro/falso vão sem tipo, como o PostgREST faz: quem decide é a assinatura da função.
+        const semTipo = ["string", "number", "boolean"].includes(typeof valor);
+        valores.push(semTipo ? valor : JSON.stringify(valor));
+        return `${chave} => $${valores.length}${semTipo ? "" : "::jsonb"}`;
       });
       return executar(async (tx) => (await tx.query(`select public.${nome}(${parametros.join(", ")}) as data`, valores)).rows[0]?.data ?? null);
     }
