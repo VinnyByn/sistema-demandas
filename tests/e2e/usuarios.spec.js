@@ -1,7 +1,7 @@
 // Aba Usuários (sem nuvem): resumo, edições pendentes, busca, menu por teclado e remoção.
 const { test, expect } = require("./app");
 
-const EU = "vinicius.morais@soumaster.com.br";
+const EU = "vinicius.morais@example.com";
 
 /** Monta a lista de acessos e abre a janela Usuários. Guarda os toasts e as confirmações pedidas. */
 async function abrirUsuarios(page, { confirmar = true } = {}) {
@@ -381,7 +381,7 @@ test("minha conta: cartões de tema, resumo que leva à esteira e força da senh
 
 test("minha conta: cor do avatar escolhida vale nos cards e nos comentários; automática volta ao padrão", async ({ app: { page } }) => {
   await page.evaluate(() => {
-    DemandasRoles.setRolesMap({ "vinicius.morais@soumaster.com.br": "admin", "matheus.costa@x.com": "projetista" });
+    DemandasRoles.setRolesMap({ "vinicius.morais@example.com": "admin", "matheus.costa@x.com": "projetista" });
     const d = state.demandas.find((x) => x.id === "p1");
     d.comentarios = [{ id: "c1", autor: "Vinicius Morais", texto: "oi", createdAt: new Date().toISOString() }];
     delete d.__isMigrated;
@@ -400,7 +400,7 @@ test("minha conta: cor do avatar escolhida vale nos cards e nos comentários; au
 
   // Foi para o doc meta, só na chave desta conta (sem pontos no e-mail).
   const salvo = await page.evaluate(() => window.__salvos.filter((s) => s.metaFields?.coresAvatar).at(-1));
-  expect(salvo).toEqual({ metaFields: { coresAvatar: { "vinicius,morais@soumaster,com,br": 145 } } });
+  expect(salvo).toEqual({ metaFields: { coresAvatar: { "vinicius,morais@example,com": 145 } } });
   expect(await page.evaluate(() => document.getElementById("contaPerfilAvatar").style.background)).toContain("rgb(34, 195, 101)"); // hsl(145 70% 45%)
 
   await page.keyboard.press("Escape");
@@ -411,6 +411,6 @@ test("minha conta: cor do avatar escolhida vale nos cards e nos comentários; au
 
   // Automática: volta para a cor calculada pelo nome (o valor nulo apaga a escolha no banco).
   await page.evaluate(() => escolherCorAvatar(""));
-  expect(await page.evaluate(() => window.__salvos.at(-1))).toEqual({ metaFields: { coresAvatar: { "vinicius,morais@soumaster,com,br": null } } });
+  expect(await page.evaluate(() => window.__salvos.at(-1))).toEqual({ metaFields: { coresAvatar: { "vinicius,morais@example,com": null } } });
   await expect.poll(hueDoCard).toBe(automatica);
 });

@@ -56,7 +56,7 @@ $bytes = New-Object byte[] 32
 ($bytes | ForEach-Object { $_.ToString("x2") }) -join ""
 ```
 
-Preencha `ASANA_TOKEN` e `BACKUP_CRON_SEGREDO` no `.env` e envie. Só esses dois vão para as funções:
+Preencha `ASANA_TOKEN`, `BACKUP_CRON_SEGREDO` e `ADMIN_PRINCIPAL_EMAIL` (o e-mail do administrador principal) no `.env` e envie. Só esses três vão para as funções:
 
 ```powershell
 npm run segredos
@@ -74,6 +74,8 @@ No *SQL Editor*, guarde no Vault os valores que o agendamento lê:
 ```sql
 select vault.create_secret('https://SEU_PROJETO.supabase.co', 'project_url');
 select vault.create_secret('O_SEGREDO_DO_PASSO_4', 'backup_segredo');
+-- O administrador principal (nunca perde o acesso). O e-mail não fica no código, porque o repositório é público.
+select vault.create_secret('EMAIL_DO_ADMIN', 'admin_principal_email');
 ```
 
 ### 6. Ensaiar

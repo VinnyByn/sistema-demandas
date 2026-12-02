@@ -1,4 +1,5 @@
 // Ataques que qualquer pessoa pode tentar pelo console do navegador. As chamadas passam pelo papel do usuário, como no PostgREST.
+import "./helpers/ambiente.mjs"; // antes dos outros: define o administrador principal de teste
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,7 +15,7 @@ import { ASANA_PROJETOS } from "../../supabase/functions/_shared/asana/constante
 import { responderApi } from "../../supabase/functions/_shared/api.mjs";
 
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
-const SEED = "vinicius.morais@soumaster.com.br";
+const SEED = "vinicius.morais@example.com";
 const PROJ = ASANA_PROJETOS[1].gid;
 const META = {
   diarias: [],
@@ -182,7 +183,7 @@ test("token forjado no conteúdo: e-mail do admin no token não vale, a identida
 });
 
 test("e-mail parecido com o do admin não herda nada", async () => {
-  for (const parecido of [`vinicius.morais+x@soumaster.com.br`, `vinicius.morais@soumaster.com.br.evil.com`, `xvinicius.morais@soumaster.com.br`, `vinicius.morais@soumaster.com`]) {
+  for (const parecido of [`vinicius.morais+x@example.com`, `vinicius.morais@example.com.evil.com`, `xvinicius.morais@example.com`, `vinicius.morais@example.co`]) {
     assert.equal((await (await como(parecido)).rpc("acesso_nivel")).data, "", parecido);
   }
   const { rows } = await banco.db.query(`select public.acesso_nivel_de('', '{"roles": {"": "admin"}}'::jsonb) as vazio, public.acesso_nivel_de(null, '{}'::jsonb) as nulo`);

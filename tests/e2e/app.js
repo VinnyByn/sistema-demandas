@@ -14,7 +14,7 @@ function projetosExemplo() {
 }
 
 // O que nenhuma mensagem do console pode conter, em nenhum teste: nomes de projeto e e-mails da equipe.
-const DADOS_QUE_NAO_VAO_AO_CONSOLE = [...projetosExemplo().map((p) => p.titulo), "vinicius.morais@soumaster.com.br", "matheus.costa@x.com", "alberto.soares@x.com"];
+const DADOS_QUE_NAO_VAO_AO_CONSOLE = [...projetosExemplo().map((p) => p.titulo), "vinicius.morais@example.com", "matheus.costa@x.com", "alberto.soares@x.com"];
 
 const test = base.extend({
   app: async ({ page }, use) => {
@@ -44,14 +44,14 @@ const test = base.extend({
       window.isAdminUser = () => true;
       window.setDemandaEditingBy = () => {};
       window.startPresenceHeartbeat = () => {};
-      window.getCurrentUserEmail = () => "vinicius.morais@soumaster.com.br";
-      DemandasRoles.definirAdminPrincipal("vinicius.morais@soumaster.com.br");
+      window.getCurrentUserEmail = () => "vinicius.morais@example.com";
+      DemandasRoles.definirAdminPrincipal("vinicius.morais@example.com");
       window.getLoggedInComentarioAutor = () => "Vinicius Morais";
       window.confirm = () => true;
       window.confirmDialog = async () => true;
       // Lista de acessos do teste (a da equipe não fica mais no código; em produção vem do doc meta).
       DemandasRoles.setRolesMap({
-        "vinicius.morais@soumaster.com.br": "admin",
+        "vinicius.morais@example.com": "admin",
         "matheus.costa@x.com": "projetista",
         "alberto.soares@x.com": "projetista",
       });

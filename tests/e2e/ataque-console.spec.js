@@ -6,7 +6,7 @@ const { criarSupabaseFalso } = require("./supabase-falso");
 
 const SCRIPT_DO_CONSOLE = fs.readFileSync(path.join(__dirname, "../../scripts/seguranca/teste-no-console.js"), "utf8");
 
-const SEED = "vinicius.morais@soumaster.com.br";
+const SEED = "vinicius.morais@example.com";
 const SENHA = "senha-forte-1";
 const CONTAS = [SEED, "ana@x.com", "bia@x.com", "caio@x.com", "estranho@x.com", "saiu@x.com"];
 const META = {

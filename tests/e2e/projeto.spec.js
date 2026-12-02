@@ -23,7 +23,7 @@ test("checklist: atrasar uma atividade empurra as dependentes", async ({ app: { 
 
 test("comentário com @menção guarda quem foi citado", async ({ app: { page } }) => {
   await page.evaluate(() => {
-    DemandasRoles.setRolesMap({ "matheus.silva@soumaster.com.br": "projetista", "vinicius.morais@soumaster.com.br": "admin" });
+    DemandasRoles.setRolesMap({ "matheus.silva@example.com": "projetista", "vinicius.morais@example.com": "admin" });
     openDemandaModal("p1");
   });
   await page.click("#demComentarioNovo");
@@ -41,7 +41,7 @@ test("comentário com @menção guarda quem foi citado", async ({ app: { page } 
   await page.keyboard.press("Control+Enter");
   const c = await page.evaluate(() => state.demandas.find((d) => d.id === "p1").comentarios[0]);
   expect(c.texto).toBe("Revisar com @Matheus Silva hoje");
-  expect(c.mencoes).toEqual(["matheus.silva@soumaster.com.br"]);
+  expect(c.mencoes).toEqual(["matheus.silva@example.com"]);
   await expect(page.locator("#demComentariosList .mencao")).toHaveText("@Matheus Silva");
 });
 
