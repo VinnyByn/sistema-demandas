@@ -24,6 +24,14 @@ let usuariosContasLogin = null;
 let usuariosContasLoginPromessa = null;
 /** Últimas mudanças de acesso (null = ainda não carregado). */
 let usuariosHistorico = null;
+/** Quantas mudanças do histórico mostrar (cresce de 30 em 30 com «Ver mais»). */
+let usuariosHistoricoLimite = 30;
+/** Uso de cada conta (DemandasUso.lerVistos): e-mail → { vistoEm, entrouEm, dispositivo }; null = indisponível. */
+let usuariosVistos = null;
+let usuariosVistosTimer = null;
+/** Contas com a lista de entradas aberta, e as entradas já lidas (e-mail → lista | "carregando" | { erro }). */
+const usuariosEntradasAbertas = new Set();
+const usuariosEntradas = new Map();
 
 const USUARIOS_FILTROS = [
   ["todos", "Todas"],
@@ -33,6 +41,7 @@ const USUARIOS_FILTROS = [
   ["visibilidade", "Visibilidade"],
   ["desabilitados", "Desabilitadas"],
   ["semlogin", "Sem login"],
+  ["online", "Online agora"],
 ];
 
 function roleOptionsHtml(selected) {
@@ -270,6 +279,8 @@ function usuarioPassaNoFiltro(email, { role, disabled }) {
       return disabled;
     case "semlogin":
       return usuariosContasLogin?.[email]?.existe === false;
+    case "online":
+      return usuarioOnline(email);
     case "admin":
     case "projetista":
     case "visibilidade":
@@ -291,13 +302,18 @@ function renderUsuariosResumo(contas) {
       return ok;
     }).length;
   // "Sem login" só aparece quando a função listarContasLogin respondeu (e há alguém sem login).
-  const filtros = USUARIOS_FILTROS.filter(([f]) => f !== "semlogin" || (usuariosContasLogin && contar("semlogin") > 0));
-  if (usuariosFiltro === "semlogin" && !filtros.some(([f]) => f === "semlogin")) usuariosFiltro = "todos";
+  // «Online agora» só aparece quando o registro de uso está ligado (SQL novo rodado).
+  const filtros = USUARIOS_FILTROS.filter(
+    ([f]) => (f !== "semlogin" || (usuariosContasLogin && contar("semlogin") > 0)) && (f !== "online" || usuariosVistos),
+  );
+  if (!filtros.some(([f]) => f === usuariosFiltro)) usuariosFiltro = "todos";
   box.innerHTML = filtros
     .map(([f, rotulo]) => {
       const n = contar(f);
       const ativo = f === usuariosFiltro;
-      return `<button type="button" class="usuarios-filtro${ativo ? " is-ativo" : ""}${f === "semlogin" ? " usuarios-filtro--alerta" : ""}" data-usuarios-filtro="${f}" aria-pressed="${ativo}">${escapeHtml(rotulo)} <span class="usuarios-filtro__n">${n}</span></button>`;
+      const extra = f === "semlogin" ? " usuarios-filtro--alerta" : f === "online" ? " usuarios-filtro--online" : "";
+      const bolinha = f === "online" ? '<i class="usuarios-online__dot" aria-hidden="true"></i>' : "";
+      return `<button type="button" class="usuarios-filtro${ativo ? " is-ativo" : ""}${extra}" data-usuarios-filtro="${f}" aria-pressed="${ativo}">${bolinha}${escapeHtml(rotulo)} <span class="usuarios-filtro__n">${n}</span></button>`;
     })
     .join("");
 }
@@ -443,15 +459,7 @@ function renderUsuariosPanel() {
           (ambiguas ? notaNomeEmComum(email, ambiguas, indice) : "");
         const c = usuariosContasLogin?.[email];
         const semLogin = c && !c.existe;
-        const loginHtml = !c
-          ? `<span class="muted" title="Publique a função listarContasLogin para ver o último acesso">—</span>`
-          : !c.existe
-            ? `<span class="usuarios-row__meta--alerta">Sem login criado</span>`
-            : c.desativadoNoLogin
-              ? `<span class="usuarios-row__meta--alerta">Login bloqueado</span>`
-              : c.ultimoLogin
-                ? escapeHtml(formatarDataCurta(c.ultimoLogin))
-                : `<span class="muted">Nunca entrou</span>`;
+        const loginHtml = ultimoAcessoHtml(email);
         const mostraEmailAbaixo = titulo.toLowerCase() !== email.toLowerCase();
         const ehVoce = email === eu;
         const motivoRemover = certas
@@ -498,6 +506,7 @@ function renderUsuariosPanel() {
           (semLogin
             ? `<button type="button" class="user-login-criar" role="menuitem" tabindex="-1">Criar login e enviar convite</button>`
             : `<button type="button" class="user-role-reset" role="menuitem" tabindex="-1">Recuperar senha</button>`) +
+          (usuariosVistos ? `<button type="button" class="user-entradas" role="menuitem" tabindex="-1">${usuariosEntradasAbertas.has(email) ? "Esconder entradas" : "Ver entradas"}</button>` : "") +
           `<button type="button" class="user-role-toggle" role="menuitem" tabindex="-1">${disabled ? "Habilitar" : "Desabilitar"}</button>` +
           `<button type="button" class="user-role-del" role="menuitem" tabindex="-1"${motivoRemover ? ` aria-disabled="true" data-motivo="${escapeHtml(motivoRemover)}"` : ""}>Remover${motivoRemover ? `<small>${escapeHtml(motivoRemover)}</small>` : ""}</button>` +
           `</div></div></div>` +
@@ -519,6 +528,7 @@ function renderUsuariosPanel() {
           `<button type="button" class="btn btn--primary btn--sm user-role-save"${sujo ? "" : " disabled"}>Salvar</button>` +
           `</div>` +
           `</div>` +
+          entradasDaContaHtml(email, titulo) +
           `</div>`
         );
       })
@@ -661,6 +671,10 @@ function bindUsuariosBusca() {
   document.getElementById("usuariosHistorico")?.addEventListener("toggle", (ev) => {
     if (ev.currentTarget.open) void carregarHistoricoAcessos();
   });
+  document.getElementById("usuariosHistoricoMais")?.addEventListener("click", () => {
+    usuariosHistoricoLimite += 30;
+    void carregarHistoricoAcessos();
+  });
 
   if (dlg) {
     // Esc: fecha primeiro o menu ⋯ aberto; com alterações pendentes, pergunta antes de fechar.
@@ -679,7 +693,10 @@ function bindUsuariosBusca() {
     dlg.addEventListener("close", () => {
       usuariosRascunhos.clear();
       usuariosAbertas.clear();
+      usuariosEntradasAbertas.clear();
       closeUserRowMenus();
+      clearInterval(usuariosVistosTimer);
+      usuariosVistosTimer = null;
     });
   }
 
@@ -721,6 +738,10 @@ function bindUsuariosBusca() {
         alternarEdicaoUsuario(email);
         return;
       }
+      if (alvo.matches(".user-entradas-fechar")) {
+        void alternarEntradasDaConta(email, false);
+        return;
+      }
       if (alvo.matches(".user-row-descartar")) {
         usuariosRascunhos.delete(email);
         alternarEdicaoUsuario(email, false);
@@ -734,6 +755,7 @@ function bindUsuariosBusca() {
       closeUserRowMenus();
       if (alvo.matches(".user-role-reset")) void sendUserPasswordReset(email);
       else if (alvo.matches(".user-login-criar")) void criarLoginParaConta(email);
+      else if (alvo.matches(".user-entradas")) void alternarEntradasDaConta(email);
       else if (alvo.matches(".user-role-toggle")) void toggleUserDisabled(email);
       else if (alvo.matches(".user-role-del")) void removeUserFromSystem(email);
     });
@@ -742,6 +764,132 @@ function bindUsuariosBusca() {
     if (ev.target.closest(".usuarios-row__more")) return;
     closeUserRowMenus();
   });
+}
+
+/* ---------- Uso: online agora, último acesso real e entradas ---------- */
+
+function usuarioOnline(email) {
+  return typeof DemandasUso !== "undefined" && DemandasUso.estaOnline(usuariosVistos?.[email]?.vistoEm);
+}
+
+/** "há 5 min", "hoje 14:32", "ontem 09:10", "há 3 dias", "12/11/2026". */
+function tempoRelativo(iso, agora = new Date()) {
+  const t = iso ? new Date(iso) : null;
+  if (!t || Number.isNaN(t.getTime())) return "";
+  const min = Math.floor((agora - t) / 60000);
+  if (min < 1) return "agora há pouco";
+  if (min < 60) return `há ${min} min`;
+  const hora = t.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const dia = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((dia(agora) - dia(t)) / 86400000);
+  if (dias === 0) return `hoje ${hora}`;
+  if (dias === 1) return `ontem ${hora}`;
+  if (dias < 7) return `há ${dias} dias`;
+  return t.toLocaleDateString("pt-BR");
+}
+
+/** O mais recente entre o último uso registrado e o último login com senha. */
+function ultimoAcessoDe(email) {
+  const datas = [usuariosVistos?.[email]?.vistoEm, usuariosContasLogin?.[email]?.ultimoLogin].filter((d) => d && !Number.isNaN(Date.parse(d)));
+  return datas.sort((a, b) => Date.parse(b) - Date.parse(a))[0] || "";
+}
+
+function ultimoAcessoHtml(email) {
+  const visto = usuariosVistos?.[email];
+  const c = usuariosContasLogin?.[email];
+  const aparelho = visto?.dispositivo ? ` · ${visto.dispositivo}` : "";
+  if (usuarioOnline(email)) {
+    return `<span class="usuarios-online" title="Usando o sistema agora${escapeHtml(aparelho)}"><i class="usuarios-online__dot" aria-hidden="true"></i>Online agora</span>`;
+  }
+  if (c && !c.existe) return `<span class="usuarios-row__meta--alerta">Sem login criado</span>`;
+  if (c?.desativadoNoLogin) return `<span class="usuarios-row__meta--alerta">Login bloqueado</span>`;
+  const ultimo = ultimoAcessoDe(email);
+  if (ultimo) {
+    return `<span class="usuarios-ultimo" title="${escapeHtml(formatarDataCurta(ultimo) + aparelho)}">${escapeHtml(tempoRelativo(ultimo))}</span>`;
+  }
+  if (c || usuariosVistos) return `<span class="muted">Nunca entrou</span>`;
+  return `<span class="muted" title="Publique a função listarContasLogin para ver o último acesso">—</span>`;
+}
+
+function entradasDaContaHtml(email, titulo) {
+  if (!usuariosEntradasAbertas.has(email)) return "";
+  const lidas = usuariosEntradas.get(email);
+  const cab =
+    `<div class="usuarios-entradas__cab"><strong>Entradas de ${escapeHtml(titulo)}</strong>` +
+    `<span class="muted small">últimos 90 dias · recarregar a página em 20 min não conta de novo</span>` +
+    `<button type="button" class="btn btn--ghost btn--sm user-entradas-fechar">Fechar</button></div>`;
+  let corpo;
+  if (lidas === "carregando" || lidas === undefined) corpo = `<p class="muted small">Carregando…</p>`;
+  else if (lidas === null) corpo = `<p class="muted small">Disponível depois de rodar o SQL do registro de uso no Supabase.</p>`;
+  else if (lidas?.erro) corpo = `<p class="usuarios-row__meta--alerta small">Não foi possível ler as entradas (${escapeHtml(lidas.erro)}).</p>`;
+  else if (!lidas.length) corpo = `<p class="muted small">Nenhuma entrada registrada ainda.</p>`;
+  else
+    corpo =
+      `<ol class="usuarios-entradas__lista">` +
+      lidas
+        .map((e) => {
+          const t = new Date(e.em);
+          const quando = Number.isNaN(t.getTime())
+            ? "—"
+            : t.toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+          return `<li><time datetime="${escapeHtml(e.em || "")}">${escapeHtml(quando)}</time><span>${escapeHtml(e.dispositivo || "Aparelho não identificado")}</span></li>`;
+        })
+        .join("") +
+      `</ol>`;
+  return `<div class="usuarios-entradas" role="region" aria-label="Entradas de ${escapeHtml(titulo)}">${cab}${corpo}</div>`;
+}
+
+async function alternarEntradasDaConta(email, abrir = !usuariosEntradasAbertas.has(email)) {
+  if (!abrir) {
+    usuariosEntradasAbertas.delete(email);
+    renderUsuariosPanel();
+    return;
+  }
+  usuariosEntradasAbertas.add(email);
+  usuariosEntradas.set(email, "carregando");
+  renderUsuariosPanel();
+  try {
+    usuariosEntradas.set(email, typeof DemandasUso !== "undefined" ? await DemandasUso.lerEntradas(email, 50) : null);
+  } catch (e) {
+    DemandasLog.aviso("Entradas da conta", e);
+    usuariosEntradas.set(email, { erro: e?.code || e?.message || "erro" });
+  }
+  if (usuariosModalAberto()) renderUsuariosPanel();
+}
+
+/** Atualiza só a coluna «Último acesso» e os filtros, sem recriar as linhas (não fecha menus nem perde o que se digita). */
+function atualizarUsoNaTela() {
+  const list = document.getElementById("usuariosList");
+  if (!list) return;
+  const contas = [];
+  list.querySelectorAll(".usuarios-row").forEach((row) => {
+    const email = row.dataset.email;
+    const valor = row.querySelector(".usuarios-row__cel--login .usuarios-row__valor");
+    if (valor) valor.innerHTML = ultimoAcessoHtml(email);
+    contas.push({ email, role: row.dataset.role, disabled: row.classList.contains("is-disabled") });
+  });
+  renderUsuariosResumo(contas);
+  aplicarFiltroUsuarios();
+}
+
+/** Lê quem está online e o último uso de cada conta; com a janela aberta, atualiza a cada minuto. */
+async function carregarVistosUsuarios() {
+  if (typeof DemandasUso === "undefined") return;
+  const tinha = !!usuariosVistos;
+  try {
+    usuariosVistos = await DemandasUso.lerVistos();
+  } catch (e) {
+    DemandasLog.aviso("Quem está online", e);
+  }
+  if (!usuariosModalAberto()) return;
+  // Na primeira leitura, os filtros e o menu ⋯ mudam (aparece «Online agora»/«Ver entradas»): recria tudo uma vez.
+  if (!tinha && usuariosVistos) renderUsuariosPanel();
+  else atualizarUsoNaTela();
+  if (!usuariosVistosTimer && usuariosVistos) {
+    usuariosVistosTimer = setInterval(() => {
+      if (usuariosModalAberto()) void carregarVistosUsuarios();
+    }, 60000);
+  }
 }
 
 /** Carrega a situação do login de cada conta (último acesso, sem login). Falha em silêncio se a função não existir. */
@@ -765,15 +913,22 @@ function carregarContasLogin({ forcar = false } = {}) {
   return usuariosContasLoginPromessa;
 }
 
+/** O banco grava o valor cru (projetista, b2b...); o navegador gravava o nome da tela. Mostra sempre o nome da tela. */
+function rotuloDoHistorico(valor) {
+  if (!valor) return valor;
+  const papeis = (typeof DemandasRoles !== "undefined" && DemandasRoles.ROLE_LABELS) || {};
+  return papeis[valor] || { b2b: "Esteira B2B", operacional: "Esteira Projetos" }[valor] || valor;
+}
+
 const HISTORICO_ACOES = {
-  adicionado: (h) => `deu acesso a ${h.alvo} como ${h.para || "—"}`,
-  removido: (h) => `removeu ${h.alvo} do sistema${h.de ? ` (era ${h.de})` : ""}`,
-  papel: (h) => `mudou o papel de ${h.alvo}: ${h.de || "—"} → ${h.para || "—"}`,
+  adicionado: (h) => `deu acesso a ${h.alvo} como ${rotuloDoHistorico(h.para) || "—"}`,
+  removido: (h) => `removeu ${h.alvo} do sistema${h.de ? ` (era ${rotuloDoHistorico(h.de)})` : ""}`,
+  papel: (h) => `mudou o papel de ${h.alvo}: ${rotuloDoHistorico(h.de) || "—"} → ${rotuloDoHistorico(h.para) || "—"}`,
   desabilitado: (h) => `desabilitou ${h.alvo}`,
   habilitado: (h) => `habilitou ${h.alvo}`,
   nome: (h) => `renomeou ${h.alvo}: «${h.de || "—"}» → «${h.para || "—"}»`,
   regional: (h) => `mudou a regional de ${h.alvo}: ${h.de || "Todas"} → ${h.para || "Todas"}`,
-  esteira: (h) => `mudou a tela inicial de ${h.alvo}: ${h.de || "—"} → ${h.para || "—"}`,
+  esteira: (h) => `mudou a tela inicial de ${h.alvo}: ${rotuloDoHistorico(h.de) || "—"} → ${rotuloDoHistorico(h.para) || "—"}`,
   "tema-93": (h) => `${h.para === "liberado" ? "liberou" : "tirou"} o Tema 93 ${h.para === "liberado" ? "para" : "de"} ${h.alvo}`,
   "tema-neon": (h) => `${h.para === "liberado" ? "liberou" : "tirou"} o Tema Miami ${h.para === "liberado" ? "para" : "de"} ${h.alvo}`,
   "login-criado": (h) => `criou o login de ${h.alvo}${h.para ? ` (${h.para})` : ""}`,
@@ -797,6 +952,8 @@ function renderHistoricoAcessos() {
   }
   status.hidden = usuariosHistorico.length > 0;
   status.textContent = "Nenhuma mudança registrada ainda.";
+  const mais = document.getElementById("usuariosHistoricoMais");
+  if (mais) mais.hidden = usuariosHistorico.length < usuariosHistoricoLimite;
   lista.innerHTML = usuariosHistorico
     .map((h) => {
       const quem = accountDisplayNameForEmail(h.por) || h.por || "—";
@@ -813,7 +970,7 @@ async function carregarHistoricoAcessos() {
     return;
   }
   try {
-    usuariosHistorico = await persistenceApi.loadAccessHistory(30);
+    usuariosHistorico = await persistenceApi.loadAccessHistory(usuariosHistoricoLimite);
   } catch (e) {
     DemandasLog.aviso("Histórico de acessos", e);
     usuariosHistorico = { erro: e?.code || e?.message || "erro" };
@@ -865,7 +1022,8 @@ function diferencasDeAcesso(antes, depois) {
 
 /** Registra no histórico o que mudou. Nunca desfaz a mudança se o registro falhar. */
 function registrarMudancasDeAcesso(antes, extras = []) {
-  const lista = [...diferencasDeAcesso(antes, snapshotAcessos()), ...extras];
+  const doBanco = persistenceApi?.historicoNoBanco?.() === true;
+  const lista = [...(doBanco ? [] : diferencasDeAcesso(antes, snapshotAcessos())), ...extras];
   if (!lista.length || !persistenceApi?.appendAccessHistory) return;
   persistenceApi
     .appendAccessHistory(lista)
@@ -1243,6 +1401,7 @@ async function bootstrap() {
       },
     });
     persistenceReady = persistenceApi.mode === "nuvem";
+    if (persistenceReady && typeof DemandasUso !== "undefined") DemandasUso.iniciar(getCurrentUserEmail());
     flushPendingCloudSave();
     if (persistenceApi.mode === "nuvem") {
       toast("Conectado à nuvem");
@@ -1354,6 +1513,7 @@ function setAuthUi(user) {
     if (btnOut) btnOut.hidden = true;
     appRoot?.classList.remove("app--readonly", "app--admin");
     appBootstrapped = false;
+    if (typeof DemandasUso !== "undefined") DemandasUso.parar();
     persistenceApi = null;
     persistenceReady = false;
     if (typeof DemandasNuvem?.teardown === "function") DemandasNuvem.teardown();

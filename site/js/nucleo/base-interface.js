@@ -403,6 +403,7 @@ function openUsuariosModal() {
   if (!dlg.open) dlg.showModal();
   renderUsuariosPanel();
   void carregarContasLogin({ forcar: true });
+  void carregarVistosUsuarios();
   if (document.getElementById("usuariosHistorico")?.open) void carregarHistoricoAcessos();
 }
 

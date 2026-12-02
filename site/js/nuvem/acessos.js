@@ -10,6 +10,8 @@ const DemandasAcessosNuvem = (function () {
   let aoMudarStatus = () => {};
   let listaCarregada = false;
   let ignorarMetaAte = 0;
+  /** null = ainda não sei se o banco tem a função nova; true/false depois da primeira gravação. */
+  let historicoNoBanco = null;
 
   function configurar({ aoMudarPapeis: mudouPapeis, aoMudarStatus: mudouStatus }) {
     aoMudarPapeis = typeof mudouPapeis === "function" ? mudouPapeis : null;
@@ -109,6 +111,17 @@ const DemandasAcessosNuvem = (function () {
     };
     // Ausente = não mexe em userHomes: nunca apaga as telas iniciais por esquecimento.
     if (telasIniciais && typeof telasIniciais === "object") campos.userHomes = telasIniciais;
+    // Com o SQL novo, o banco salva e registra no histórico na mesma operação (não depende do navegador).
+    if (historicoNoBanco !== false) {
+      try {
+        await DemandasConsulta.executar(DemandasConsulta.cliente().rpc("acessos_salvar_e_registrar", { p_campos: campos }));
+        historicoNoBanco = true;
+        return;
+      } catch (erro) {
+        if (!DemandasConsulta.ehRecursoAusente(erro)) throw erro;
+        historicoNoBanco = false;
+      }
+    }
     await DemandasConsulta.executar(DemandasConsulta.cliente().rpc("acessos_salvar", { p_campos: campos }));
   }
 
@@ -190,6 +203,8 @@ const DemandasAcessosNuvem = (function () {
     salvarPapeisSoNaTela,
     registrarHistorico,
     lerHistorico,
+    /** true quando o banco já registra as mudanças sozinho (o navegador não precisa registrar de novo). */
+    historicoNoBanco: () => historicoNoBanco === true,
     listaCarregada: () => listaCarregada,
   };
 })();

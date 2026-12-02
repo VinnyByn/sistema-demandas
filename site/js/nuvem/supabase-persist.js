@@ -398,6 +398,7 @@ const DemandasNuvem = (function () {
       persistRoles: acessos.salvarPapeis,
       appendAccessHistory: acessos.registrarHistorico,
       loadAccessHistory: acessos.lerHistorico,
+      historicoNoBanco: acessos.historicoNoBanco,
       importFullState,
     };
   }

@@ -414,3 +414,82 @@ test("minha conta: cor do avatar escolhida vale nos cards e nos comentários; au
   expect(await page.evaluate(() => window.__salvos.at(-1))).toEqual({ metaFields: { coresAvatar: { "vinicius,morais@example,com": null } } });
   await expect.poll(hueDoCard).toBe(automatica);
 });
+
+test("usuários: online agora, último acesso real, entradas de cada conta e «Ver mais» no histórico", async ({ app: { page } }) => {
+  await page.evaluate(() => {
+    const ha = (min) => new Date(Date.now() - min * 60000).toISOString();
+    window.__entradasLidas = [];
+    DemandasUso.lerVistos = async () => ({
+      "bia.souza@x.com": { vistoEm: ha(1), entrouEm: ha(40), dispositivo: "Chrome · Windows" },
+      "matheus.costa@x.com": { vistoEm: ha(3 * 24 * 60), entrouEm: ha(3 * 24 * 60 + 30), dispositivo: "Safari · iPhone" },
+    });
+    DemandasUso.lerEntradas = async (email) => {
+      window.__entradasLidas.push(email);
+      return [
+        { em: ha(3 * 24 * 60 + 30), dispositivo: "Safari · iPhone" },
+        { em: ha(5 * 24 * 60), dispositivo: "Chrome · Windows" },
+      ];
+    };
+    // Histórico com mais de 30 mudanças, gravado pelo banco (valores crus: projetista, visibilidade...).
+    window.__limitesPedidos = [];
+    persistenceApi = {
+      historicoNoBanco: () => true,
+      loadAccessHistory: async (limite) => {
+        window.__limitesPedidos.push(limite);
+        return Array.from({ length: Math.min(limite, 45) }, (_, i) => ({
+          id: String(i), em: ha(i), por: "vinicius.morais@example.com", alvo: "bia.souza@x.com", acao: "papel", de: "projetista", para: "visibilidade",
+        }));
+      },
+    };
+  });
+  await abrirUsuarios(page);
+  const celula = (email) => linha(page, email).locator(".usuarios-row__cel--login .usuarios-row__valor");
+  await expect(celula("bia.souza@x.com")).toHaveText("Online agora");
+  await expect(celula("matheus.costa@x.com")).toHaveText("há 3 dias");
+  await expect(celula("caio.rocha@x.com")).toHaveText("Nunca entrou");
+
+  // Filtro «Online agora» mostra só quem está usando.
+  const chip = page.locator('[data-usuarios-filtro="online"]');
+  await expect(chip).toContainText("Online agora");
+  await expect(chip.locator(".usuarios-filtro__n")).toHaveText("1");
+  await chip.click();
+  await expect(page.locator(".usuarios-row:visible")).toHaveCount(1);
+  await expect(page.locator(".usuarios-row:visible")).toHaveAttribute("data-email", "bia.souza@x.com");
+  await page.locator('[data-usuarios-filtro="todos"]').click();
+
+  // Entradas de uma conta pelo menu ⋯.
+  const matheus = linha(page, "matheus.costa@x.com");
+  await matheus.locator(".user-row-more").click();
+  await matheus.locator(".user-entradas").click();
+  const entradas = matheus.locator(".usuarios-entradas__lista li");
+  await expect(entradas).toHaveCount(2);
+  await expect(entradas.first()).toContainText("Safari · iPhone");
+  expect(await page.evaluate(() => window.__entradasLidas)).toEqual(["matheus.costa@x.com"]);
+  await matheus.locator(".user-entradas-fechar").click();
+  await expect(matheus.locator(".usuarios-entradas")).toHaveCount(0);
+
+  // Histórico: mostra os nomes da tela e carrega mais 30 a cada clique.
+  await page.locator("#usuariosHistorico summary").click();
+  const itens = page.locator("#usuariosHistoricoLista li");
+  await expect(itens).toHaveCount(30);
+  await expect(itens.first()).toContainText("mudou o papel de bia.souza@x.com: Projetista → Visibilidade");
+  await page.click("#usuariosHistoricoMais");
+  await expect(itens).toHaveCount(45);
+  await expect(page.locator("#usuariosHistoricoMais")).toBeHidden();
+  expect(await page.evaluate(() => window.__limitesPedidos)).toEqual([30, 60]);
+});
+
+test("usuários: com o histórico gravado pelo banco, o navegador não registra de novo (só os extras)", async ({ app: { page } }) => {
+  await abrirUsuarios(page);
+  const registros = await page.evaluate(() => {
+    const antes = snapshotAcessos();
+    DemandasRoles.setRolesMap({ ...DemandasRoles.getRolesMap(), "novo@x.com": "projetista" });
+    const enviados = [];
+    persistenceApi = { historicoNoBanco: () => true, appendAccessHistory: async (l) => { enviados.push(l); } };
+    registrarMudancasDeAcesso(antes, [{ alvo: "novo@x.com", acao: "login-criado" }]);
+    persistenceApi.historicoNoBanco = () => false;
+    registrarMudancasDeAcesso(antes);
+    return enviados.map((l) => l.map((h) => h.acao));
+  });
+  expect(registros).toEqual([["login-criado"], ["adicionado"]]);
+});

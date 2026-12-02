@@ -28,5 +28,10 @@ const DemandasConsulta = (function () {
     return data;
   }
 
-  return { cliente, ehErroDeRede, erroDoBanco, executar };
+  /** A função ou a tabela ainda não existe no banco (o SQL novo não foi rodado): o recurso fica desligado, sem erro. */
+  function ehRecursoAusente(erro) {
+    return ["PGRST202", "PGRST205", "42883", "42P01"].includes(erro?.code) || /could not find the (function|table)|does not exist/i.test(String(erro?.message || ""));
+  }
+
+  return { cliente, ehErroDeRede, ehRecursoAusente, erroDoBanco, executar };
 })();
