@@ -146,6 +146,55 @@ function initEsteiraArrastarParaRolar() {
   document.addEventListener("pointercancel", terminar);
 }
 
+/**
+ * A esteira cabe na janela: as colunas terminam onde a tela acaba, e a barra de rolagem lateral fica sempre à vista.
+ * Antes a altura era um chute (100vh − 260px) e, com os filtros quebrando linha ou com zoom, a barra ficava abaixo da
+ * tela: para rolar para o lado era preciso descer a página, e a visão pulava. Abaixo de 220px (janela muito baixa) a página volta a rolar.
+ */
+const ESTEIRA_COLUNA_MIN = 220;
+const ESTEIRA_COLUNA_MAX = 720;
+function ajustarAlturaEsteira() {
+  for (const board of document.querySelectorAll("#boardEsteira, #boardEsteiraB2b")) {
+    if (!board.offsetParent) continue; // escondida: ajusta quando aparecer
+    const estilo = getComputedStyle(board);
+    // Tudo que fica abaixo das colunas até o fim da página: a barra de rolagem, o espaço da esteira e o do <main>.
+    let abaixo = board.offsetHeight - board.clientHeight + (parseFloat(estilo.paddingBottom) || 0);
+    for (let el = board.parentElement; el && el !== document.body; el = el.parentElement) {
+      const e = getComputedStyle(el);
+      abaixo += (parseFloat(e.paddingBottom) || 0) + (parseFloat(e.borderBottomWidth) || 0) + (parseFloat(e.marginBottom) || 0);
+      if (el.tagName === "MAIN") break;
+    }
+    const topo = board.getBoundingClientRect().top + window.scrollY;
+    const cabe = Math.floor(window.innerHeight - topo - abaixo);
+    const altura = Math.min(ESTEIRA_COLUNA_MAX, Math.max(ESTEIRA_COLUNA_MIN, cabe));
+    const valor = `${altura}px`;
+    if (board.style.getPropertyValue("--esteira-coluna-max") !== valor) board.style.setProperty("--esteira-coluna-max", valor);
+  }
+}
+
+function initAlturaEsteira() {
+  const panel = document.getElementById("panelEsteira");
+  if (!panel || panel.dataset.alturaEsteira) return;
+  panel.dataset.alturaEsteira = "1";
+  let agendado = 0;
+  const agendar = () => {
+    if (agendado) return;
+    agendado = requestAnimationFrame(() => {
+      agendado = 0;
+      ajustarAlturaEsteira();
+    });
+  };
+  window.addEventListener("resize", agendar);
+  // O que fica acima da esteira muda de altura (filtros quebram linha, resumo, menu lateral recolhido, aba trocada).
+  if (typeof ResizeObserver === "function") {
+    const obs = new ResizeObserver(agendar);
+    for (const el of [document.querySelector(".topbar"), panel.querySelector(".panel__toolbar"), ...panel.querySelectorAll(".esteira-title, .esteira-sub")]) {
+      if (el) obs.observe(el);
+    }
+  }
+  agendar();
+}
+
 /* ---------- Board (fila geral + esteira unificada) ---------- */
 const BOARD_ATRIBUIDOS = "*";
 
@@ -898,6 +947,7 @@ function renderBoard() {
   syncFiltrosSalvosUi();
   podarSelecaoEsteira();
   syncLoteBarra();
+  ajustarAlturaEsteira();
 }
 
 function setEsteiraTabMenuOpen(open) {
