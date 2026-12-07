@@ -291,3 +291,18 @@ test("esteira cabe na tela: a barra de rolagem lateral fica à vista sem descer 
   const alturas = await page.locator("#boardEsteira .column").evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().height));
   expect(Math.min(...alturas)).toBeLessThan(Math.max(...alturas));
 });
+
+test("barra de tarefas do card: em execução no prazo é azul em qualquer tema; atrasada é vermelha", async ({ app: { page } }) => {
+  const dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await page.evaluate((d) => {
+    document.documentElement.dataset.escuro = "93"; // no tema 93 a cor de destaque é vermelha: não pode virar «atrasado»
+    applyLoadedState({ demandas: d });
+    renderBoard();
+  }, [
+    { id: "ok", titulo: "No prazo", tipo: "SWAP", status: "novo", responsavel: "Vinicius", cidade: "Betim - BET", descricao: "x", checklist: [{ id: "1", name: "Análise", who: "Vinicius", date: dia(3), status: "andamento" }] },
+    { id: "tarde", titulo: "Atrasado", tipo: "SWAP", status: "novo", responsavel: "Vinicius", cidade: "Betim - BET", descricao: "x", checklist: [{ id: "2", name: "Vistoria", who: "Vinicius", date: dia(-2), status: "andamento" }] },
+  ]);
+  const cor = (id) => page.locator(`#boardEsteira .card[data-id="${id}"] .card__ck-seg.is-atual`).evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await cor("ok")).toBe("rgb(59, 130, 246)");
+  expect(await cor("tarde")).toBe("rgb(239, 68, 68)");
+});
