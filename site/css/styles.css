@@ -4497,7 +4497,8 @@ html[data-theme="light"] .ck-status--cancelada { color: #475569; background-colo
 .card__ck-bar { display: flex; gap: 2px; height: 6px; }
 .card__ck-seg { flex: 1; min-width: 3px; border-radius: 99px; background: rgba(148, 163, 184, 0.3); }
 .card__ck-seg.is-done { background: #22c55e; }
-.card__ck-seg.is-active { background: var(--accent); }
+/* Em execução no prazo: sempre azul, igual à caixa «Em execução» (no tema 93 e no Neon a cor de destaque é vermelha/rosa e parecia atraso). */
+.card__ck-seg.is-active { background: #3b82f6; }
 .card__ck-seg.is-late { background: var(--danger); }
 .card__ck-prox {
   margin: 0;
@@ -5669,8 +5670,12 @@ html[data-theme="light"] .pdf-rev__alerta { color: #b45309; }
 
 /* Card: atividade em execução destacada na barra + próxima atividade */
 .card__ck-seg.is-atual {
-  background: var(--accent);
+  background: #3b82f6;
   box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35), 0 0 6px rgba(59, 130, 246, 0.55);
+}
+.card__ck-seg.is-atual.is-late {
+  background: var(--danger);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35), 0 0 6px rgba(239, 68, 68, 0.55);
 }
 .card__agora-prox {
   display: flex;

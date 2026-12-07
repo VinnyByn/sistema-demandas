@@ -1363,7 +1363,8 @@ function renderCard(d, { canMoveUp = false, canMoveDown = false } = {}) {
       .map((it) => {
         const sit = checklistItemSituacao(it);
         const atual = atuais.includes(it);
-        const tom = atual ? "atual" : sit.tom;
+        // A atual em execução brilha; se estiver atrasada, brilha em vermelho (como a caixa «Em execução» do card).
+        const tom = atual ? (sit.tom === "late" ? "atual is-late" : "atual") : sit.tom;
         const dica = `${it.name} · ${atual ? `Em execução · ${sit.texto}` : sit.texto}`;
         return `<span class="card__ck-seg is-${tom}" title="${escapeHtml(dica)}"></span>`;
       })
