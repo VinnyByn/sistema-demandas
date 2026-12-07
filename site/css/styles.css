@@ -1676,7 +1676,8 @@ textarea {
   width: 100%; min-width: 260px; max-width: 280px;
   display: flex; flex-direction: column; overflow: hidden;
   height: fit-content;
-  max-height: min(720px, calc(100vh - 260px));
+  /* A altura certa vem do JS (ajustarAlturaEsteira): as colunas acabam onde a tela acaba. */
+  max-height: var(--esteira-coluna-max, min(720px, calc(100vh - 260px)));
 }
 /* Fila pendente: cresce com os cards; scroll só se passar do limite */
 .board--pendente .column {

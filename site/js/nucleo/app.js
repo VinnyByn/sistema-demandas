@@ -184,6 +184,7 @@ initEsteiraFilters();
 
 initEsteiraBoardDragScroll();
 initEsteiraArrastarParaRolar();
+initAlturaEsteira();
 
 initNotifMenu();
 

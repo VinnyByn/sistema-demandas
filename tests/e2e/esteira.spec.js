@@ -268,3 +268,26 @@ test("esteira: clicar e arrastar no espaço vazio rola para os lados; em cima do
   await expect(board).not.toHaveClass(/is-arrastando/);
   await page.mouse.up();
 });
+
+test("esteira cabe na tela: a barra de rolagem lateral fica à vista sem descer a página, mesmo com zoom", async ({ app: { page } }) => {
+  // Muitos projetos por coluna: antes as colunas passavam da janela e a barra lateral ficava abaixo da tela.
+  await page.evaluate(() => {
+    const base = state.demandas[0];
+    const extras = Array.from({ length: 30 }, (_, i) => ({ ...base, id: `alto${i}`, titulo: `Projeto alto ${i}`, status: ["novo", "analise", "vistoria"][i % 3] }));
+    applyLoadedState({ demandas: [...state.demandas, ...extras] });
+    renderBoard();
+  });
+  const medir = () =>
+    page.evaluate(() => {
+      const b = document.getElementById("boardEsteira");
+      return { pagina: document.documentElement.scrollHeight, janela: innerHeight, fundo: b.getBoundingClientRect().bottom, rola: b.scrollWidth > b.clientWidth };
+    });
+  for (const [width, height] of [[1366, 768], [1093, 614], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => { const m = await medir(); return m.pagina <= m.janela && m.fundo <= m.janela; }, { message: `${width}x${height}` }).toBe(true);
+    expect((await medir()).rola).toBe(true);
+  }
+  // Coluna com poucos cards continua do tamanho do conteúdo (não estica até o fim da tela).
+  const alturas = await page.locator("#boardEsteira .column").evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().height));
+  expect(Math.min(...alturas)).toBeLessThan(Math.max(...alturas));
+});
