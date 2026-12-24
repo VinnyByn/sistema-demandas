@@ -22,6 +22,8 @@ let banco;
 const como = (email) => banco.clienteUsuario(email);
 const liberado = (r) => assert.equal(r.error, null, JSON.stringify(r.error));
 const pdfsNoBanco = async () => (await banco.db.query(`select demanda_id, id, nome, conteudo from public.demanda_pdfs order by demanda_id, id`)).rows;
+/** O que uma pessoa com acesso consegue ler: PDF descartado não aparece. */
+const pdfsVisiveis = async () => (await (await como("bia@x.com")).from("demanda_pdfs").select("id").order("id")).data.map((p) => p.id);
 
 before(async () => {
   banco = await criarBancoDeTeste();
@@ -51,11 +53,43 @@ test("salvar com PDF: o arquivo vai para demanda_pdfs e a demanda fica só com o
   assert.equal(pdf.id, "a2");
   assert.equal(pdf.guardado, true);
   assert.equal("dataUrl" in pdf, false);
-  assert.deepEqual((await pdfsNoBanco()).map((p) => p.id), ["a1", "a2"]);
+  assert.deepEqual(await pdfsVisiveis(), ["a2"], "o PDF trocado some na hora");
 
-  // Remover o PDF da demanda.
+  // A marca de "editando" não mexe no PDF.
+  liberado(await bia.rpc("demanda_presenca", { p_id: "d1", p_editing_by: { nome: "Bia" }, p_editing_at: "agora" }));
+  assert.deepEqual(await pdfsVisiveis(), ["a2"]);
+
+  // Remover o PDF da demanda: ninguém mais lê o arquivo.
   liberado(await bia.rpc("demanda_salvar", { p_id: "d1", p_campos: { pdfLevantamento: null } }));
   assert.equal((await banco.lerDemanda("d1")).pdfLevantamento, null);
+  assert.deepEqual(await pdfsVisiveis(), []);
+});
+
+test("excluir o projeto de vez apaga o PDF dele, e só o dele", async () => {
+  const bia = await como("bia@x.com");
+  liberado(await bia.rpc("demanda_salvar", { p_id: "d1", p_campos: { pdfLevantamento: { id: "a1", name: "a.pdf", dataUrl: PDF } } }));
+  liberado(await bia.rpc("demanda_salvar", { p_id: "d2", p_campos: { pdfLevantamento: { id: "a1", name: "b.pdf", dataUrl: PDF_2 } } }));
+  liberado(await (await como(SEED)).rpc("demanda_excluir", { p_id: "d1" }));
+  assert.deepEqual((await pdfsNoBanco()).map((p) => [p.demanda_id, p.id]), [["d2", "a1"]]);
+});
+
+test("remover e desfazer traz o PDF de volta; passadas 24 horas, ele é apagado de vez", async () => {
+  const bia = await como("bia@x.com");
+  const salvar = async (pdf) => liberado(await bia.rpc("demanda_salvar", { p_id: "d1", p_campos: { pdfLevantamento: pdf } }));
+  const semArquivo = { id: "a1", name: "c.pdf", dataUrl: "", guardado: true }; // o que o site guarda na foto do Desfazer
+  await salvar({ id: "a1", name: "c.pdf", dataUrl: PDF });
+  await salvar(null);
+  assert.deepEqual(await pdfsVisiveis(), []);
+  await salvar(semArquivo);
+  assert.equal((await banco.lerDemanda("d1")).pdfLevantamento.guardado, true);
+  assert.deepEqual(await pdfsVisiveis(), ["a1"]);
+
+  await salvar(null);
+  await banco.db.exec(`update public.demanda_pdfs set descartado_em = now() - interval '25 hours'`);
+  liberado(await bia.rpc("demanda_salvar", { p_id: "d2", p_campos: { titulo: "Outro projeto" } }));
+  assert.deepEqual(await pdfsNoBanco(), [], "salvar qualquer projeto limpa os vencidos");
+  await salvar(semArquivo);
+  assert.equal((await banco.lerDemanda("d1")).pdfLevantamento.guardado, false, "sem arquivo, o site mostra só o nome");
 });
 
 test("conteúdo que não é PDF não é guardado e não fica na demanda", async () => {

@@ -31,7 +31,7 @@ flowchart LR
 
 **Só o servidor grava o vínculo com o Asana.** `demanda_salvar` ignora `asana`, `asanaTaskId`, `asanaTaskIds`, `asanaAnteriores` e `comentariosServidorAt`. Do `asanaAviso`, o app só marca o `cienteEm`.
 
-**O PDF do levantamento fica fora da demanda.** O arquivo vai para a tabela `demanda_pdfs`, que não está no tempo real, e a demanda guarda só `{ id, name, uploadedAt, guardado }`. O app manda o PDF novo em `pdfLevantamento.dataUrl` ao salvar, e `demanda_salvar` o separa. O arquivo só é baixado quando alguém clica para abri-lo. O backup diário devolve o PDF para dentro do projeto, para o *Importar JSON* restaurar o arquivo.
+**O PDF do levantamento fica fora da demanda.** O arquivo vai para a tabela `demanda_pdfs`, que não está no tempo real, e a demanda guarda só `{ id, name, uploadedAt, guardado }`. O app manda o PDF novo em `pdfLevantamento.dataUrl` ao salvar, e `demanda_salvar` o separa. O arquivo só é baixado quando alguém clica para abri-lo. PDF trocado ou removido some na hora para todos e é apagado depois de 24 horas, prazo que mantém o *Desfazer* funcionando. O backup diário devolve o PDF para dentro do projeto, para o *Importar JSON* restaurar o arquivo.
 
 **O tráfego de saída é contado.** O plano Free do Supabase tem 5 GB por mês de dados enviados aos navegadores. Cada alteração em uma demanda vai para todo mundo conectado, inclusive a marca de "editando", que se repete a cada 90 segundos. Por isso a demanda precisa ser leve.
 
