@@ -144,6 +144,37 @@ test("tempo real: muitos avisos seguidos viram uma releitura só", async () => {
   assert.equal(leituras - antes, 1);
 });
 
+test("tempo real: o aviso que já traz a linha é usado direto, sem reler o banco", async () => {
+  await banco.semear([{ id: "p1", dados: { titulo: "T", updatedAt: "2026-01-01T00:00:00Z" } }]);
+  let leituras = 0;
+  const app = await abrir("bia@x.com", {
+    aoDecorar: (c) => ({
+      ...c,
+      from: (t) => {
+        if (t === "demandas") leituras += 1;
+        return c.from(t);
+      },
+    }),
+  });
+  const antes = leituras;
+  app.tempoReal.avisarDemanda({ eventType: "UPDATE", new: { id: "p1", dados: { titulo: "Do aviso", updatedAt: "2026-06-01T00:00:00Z" } }, old: { id: "p1" } });
+  app.tempoReal.avisarDemanda({ eventType: "INSERT", new: { id: "p9", dados: { titulo: "Nova" } }, old: {} });
+  await aguardar(() => app.demanda("p1")?.titulo === "Do aviso" && app.demanda("p9")?.titulo === "Nova");
+  await esperar(250);
+  assert.equal(leituras - antes, 0, "nada foi relido");
+});
+
+test("PDF do levantamento: sai da demanda ao salvar e só é baixado quando alguém abre", async () => {
+  const PDF = "data:application/pdf;base64,JVBERi0xLjQK";
+  const bia = await abrir("bia@x.com");
+  await bia.api.upsertDemanda({ id: "p1", titulo: "Com PDF", pdfLevantamento: { id: "a1", name: "custo.pdf", dataUrl: PDF, uploadedAt: "2026-12-01" } });
+  assert.deepEqual((await banco.lerDemanda("p1")).pdfLevantamento, { id: "a1", name: "custo.pdf", uploadedAt: "2026-12-01", guardado: true });
+  const caio = await abrir("caio@x.com");
+  assert.equal(JSON.stringify(caio.demanda("p1")).includes("base64"), false, "a carga da tela não traz o arquivo");
+  assert.equal(await caio.DemandasNuvem.lerPdfLevantamento("p1", "a1"), PDF);
+  assert.equal(await caio.DemandasNuvem.lerPdfLevantamento("p1", "outro"), "");
+});
+
 test("reconectar relê tudo: os avisos perdidos durante a queda não voltam sozinhos", async () => {
   await banco.semear([{ id: "p1", dados: { titulo: "T" } }]);
   const app = await abrir("bia@x.com");

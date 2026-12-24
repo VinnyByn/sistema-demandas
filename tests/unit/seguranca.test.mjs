@@ -77,7 +77,7 @@ test("catálogo: a chave pública não executa nem lê nada; o usuário logado s
   assert.deepEqual(tabelas.rows.filter((t) => !t.rls).map((t) => t.nome), [], "tabela sem RLS");
   assert.deepEqual(tabelas.rows.filter((t) => t.anon).map((t) => t.nome), [], "chave pública alcança");
   assert.deepEqual(tabelas.rows.filter((t) => t.logado_grava).map((t) => t.nome), [], "logado grava direto");
-  assert.deepEqual(tabelas.rows.filter((t) => t.logado_le).map((t) => t.nome).sort(), ["acessos_entradas", "acessos_historico", "acessos_visto", "demandas", "sistema_backups", "sistema_meta"]);
+  assert.deepEqual(tabelas.rows.filter((t) => t.logado_le).map((t) => t.nome).sort(), ["acessos_entradas", "acessos_historico", "acessos_visto", "demanda_pdfs", "demandas", "sistema_backups", "sistema_meta"]);
 
   const sequencias = await banco.db.query(`select c.relname as nome from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind = 'S' and (has_sequence_privilege('anon', c.oid, 'usage') or has_sequence_privilege('authenticated', c.oid, 'usage'))`);

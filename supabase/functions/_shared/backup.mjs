@@ -18,6 +18,35 @@ async function lerDemandas(admin) {
   }
 }
 
+// O PDF do levantamento mora fora da demanda (demanda_pdfs). No backup ele volta para dentro, em `dataUrl`, como era:
+// assim o "Importar JSON" restaura o arquivo, e o banco o separa de novo ao salvar.
+async function lerPdfs(admin) {
+  const pdfs = new Map();
+  for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
+    const { data, error } = await admin
+      .from("demanda_pdfs")
+      .select("demanda_id,id,conteudo")
+      .order("demanda_id")
+      .order("id")
+      .range(inicio, inicio + TAMANHO_PAGINA - 1);
+    if (error) {
+      // Tabela ainda não criada (SQL não rodado): os PDFs continuam dentro das demandas.
+      console.warn("Ler PDFs do levantamento:", error.message);
+      return pdfs;
+    }
+    for (const linha of data) pdfs.set(`${linha.demanda_id}|${linha.id}`, linha.conteudo);
+    if (data.length < TAMANHO_PAGINA) return pdfs;
+  }
+}
+
+function juntarPdfs(demandas, pdfs) {
+  return demandas.map((demanda) => {
+    const pdf = demanda.pdfLevantamento;
+    const conteudo = pdf && typeof pdf === "object" && !pdf.dataUrl ? pdfs.get(`${demanda.id}|${pdf.id}`) : undefined;
+    return conteudo ? { ...demanda, pdfLevantamento: { ...pdf, dataUrl: conteudo } } : demanda;
+  });
+}
+
 async function lerMeta(admin) {
   const { data, error } = await admin.from("sistema_meta").select("dados").eq("id", "meta").maybeSingle();
   if (error) throw new Error(`Ler meta: ${error.message}`);
@@ -61,7 +90,8 @@ async function apagarBackupsAntigos(arquivos) {
 }
 
 async function gerarBackup({ admin, motivo = "agendado", autor = "" }) {
-  const [demandas, meta] = await Promise.all([lerDemandas(admin), lerMeta(admin)]);
+  const [semPdfs, pdfs, meta] = await Promise.all([lerDemandas(admin), lerPdfs(admin), lerMeta(admin)]);
+  const demandas = juntarPdfs(semPdfs, pdfs);
   const momento = new Date();
   const nome = nomeDoArquivo(momento, motivo);
   const bytes = new TextEncoder().encode(JSON.stringify(montarConteudo({ demandas, meta, momento, motivo, autor })));

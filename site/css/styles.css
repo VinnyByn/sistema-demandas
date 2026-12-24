@@ -4993,7 +4993,16 @@ html[data-theme="light"] .modal__foot-aviso { color: #b45309; }
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-a.custo-lv__pdf:hover { text-decoration: underline; }
+a.custo-lv__pdf:hover,
+.custo-lv__pdf--botao:hover { text-decoration: underline; }
+.custo-lv__pdf--botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 @media (max-width: 640px) {
   .custo-lv__conta { flex-direction: column; margin-right: 0; padding-top: 1.6rem; }
   .custo-lv__op { display: none; }

@@ -1,12 +1,14 @@
 // Dados na nuvem (Supabase): uma linha por demanda em `demandas` e o restante em `sistema_meta`.
-// O tempo real só avisa "este id mudou" e a linha é relida: acima de 1 MB o aviso chega sem o campo `dados`.
-// Aviso perdido não volta sozinho, então tudo é relido ao reconectar e ao voltar para a aba.
+// O aviso do tempo real já traz a linha nova e ela é usada direto; só é relida quando o aviso chega sem `dados`
+// (acima de 1 MB, ou na exclusão). Aviso perdido não volta sozinho, então tudo é relido ao reconectar e ao voltar
+// para a aba depois de um tempo. Tudo isso conta no tráfego de saída do plano: o PDF do levantamento fica fora da
+// demanda (tabela demanda_pdfs) e só é baixado quando alguém abre.
 const DemandasNuvem = (function () {
   const FUNCAO_API = "api";
   const BUCKET_BACKUPS = "backups";
   const TAMANHO_PAGINA = 1000;
   const ATRASO_RELEITURA_MS = 150;
-  const INTERVALO_RECARGA_MS = 60 * 1000;
+  const INTERVALO_RECARGA_MS = 10 * 60 * 1000;
   const ATRASO_APOS_ENVIO_MS = 1500;
   const JANELA_DO_META_ENVIADO_MS = 3000;
   const ATRASO_DA_COPIA_LOCAL_MS = 500;
@@ -29,10 +31,12 @@ const DemandasNuvem = (function () {
   let ultimaCarga = 0;
   let timerReleituraDemandas = null;
   let timerReleituraMeta = null;
+  let timerEntrega = null;
   let timerCopiaLocal = null;
   let copiaLocalAgendada = null;
   let metaEnviado = null;
   const idsParaReler = new Set();
+  const chegouDuranteALeitura = new Set();
   const demandasEmEnvio = new Set();
 
   const nuvemConfigurada = () => typeof DemandasAuth !== "undefined" && DemandasAuth.isConfigured();
@@ -197,15 +201,43 @@ const DemandasNuvem = (function () {
     if (carregando || !idsParaReler.size) return;
     const ids = [...idsParaReler];
     idsParaReler.clear();
+    chegouDuranteALeitura.clear();
     try {
       const linhas = await executar(cliente().from("demandas").select("id,dados").in("id", ids));
-      for (const id of ids) demandasDoServidor.delete(id);
-      for (const linha of linhas) demandasDoServidor.set(linha.id, demandaDaNuvem(linha));
+      // Um aviso com a linha que chegou enquanto esta leitura corria é mais novo que ela: fica o do aviso.
+      const valeALeitura = (id) => !chegouDuranteALeitura.has(id);
+      for (const id of ids) if (valeALeitura(id)) demandasDoServidor.delete(id);
+      for (const linha of linhas) if (valeALeitura(linha.id)) demandasDoServidor.set(linha.id, demandaDaNuvem(linha));
       entregarATela();
     } catch (erro) {
       DemandasLog.aviso("Reler demandas alteradas", erro);
       for (const id of ids) idsParaReler.add(id);
     }
+  }
+
+  /** Vários avisos seguidos (ex.: salvar em lote) viram uma atualização só da tela. */
+  function agendarEntregaATela() {
+    if (timerEntrega) return;
+    timerEntrega = setTimeout(() => {
+      timerEntrega = null;
+      entregarATela();
+    }, ATRASO_RELEITURA_MS);
+  }
+
+  function aoAvisoDeDemanda(evento) {
+    const id = evento?.new?.id || evento?.old?.id;
+    if (!id) return;
+    const linha = evento?.new;
+    // Durante a carga completa, a resposta dela substituiria o que chegou aqui: relê depois, como antes.
+    if (carregado && !carregando && evento?.eventType !== "DELETE" && linha?.id === id && ehMapa(linha.dados)) {
+      idsParaReler.delete(id);
+      chegouDuranteALeitura.add(id);
+      demandasDoServidor.set(id, demandaDaNuvem(linha));
+      agendarEntregaATela();
+      return;
+    }
+    idsParaReler.add(id);
+    agendarReleituraDasDemandas();
   }
 
   function agendarReleituraDoMeta() {
@@ -238,12 +270,7 @@ const DemandasNuvem = (function () {
   function assinarTempoReal() {
     canal = cliente()
       .channel("demandas-nuvem")
-      .on("postgres_changes", { event: "*", schema: "public", table: "demandas" }, (evento) => {
-        const id = evento?.new?.id || evento?.old?.id;
-        if (!id) return;
-        idsParaReler.add(id);
-        agendarReleituraDasDemandas();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "demandas" }, aoAvisoDeDemanda)
       .on("postgres_changes", { event: "*", schema: "public", table: "sistema_meta" }, agendarReleituraDoMeta)
       .subscribe((estado, erro) => {
         if (estado === "SUBSCRIBED") {
@@ -433,13 +460,16 @@ const DemandasNuvem = (function () {
     clearTimeout(timerReleituraDemandas);
     clearTimeout(timerReleituraMeta);
     clearTimeout(timerCopiaLocal);
+    clearTimeout(timerEntrega);
     timerReleituraDemandas = null;
     timerReleituraMeta = null;
+    timerEntrega = null;
     timerCopiaLocal = null;
     copiaLocalAgendada = null;
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", aoVoltarParaAba);
     if (typeof window.removeEventListener === "function") window.removeEventListener("online", aoVoltarParaAba);
     idsParaReler.clear();
+    chegouDuranteALeitura.clear();
     acessos.reiniciar();
     copiaLocal.reiniciar();
     entregarDados = null;
@@ -487,6 +517,15 @@ const DemandasNuvem = (function () {
     return { data };
   }
 
+  /** Conteúdo (data:application/pdf;base64,…) do PDF do levantamento, lido só quando alguém abre o arquivo. */
+  async function lerPdfLevantamento(demandaId, pdfId) {
+    if (!nuvemConfigurada() || !cliente() || !demandaId || !pdfId) return "";
+    const linha = await executar(
+      cliente().from("demanda_pdfs").select("conteudo").eq("demanda_id", demandaId).eq("id", pdfId).maybeSingle(),
+    );
+    return linha?.conteudo || "";
+  }
+
   async function ultimoBackup() {
     const linha = await executar(cliente().from("sistema_backups").select("info").eq("id", "ultimo").maybeSingle());
     return linha?.info || null;
@@ -517,5 +556,6 @@ const DemandasNuvem = (function () {
     ultimoBackup,
     listarBackups,
     linkDoBackup,
+    lerPdfLevantamento,
   };
 })();

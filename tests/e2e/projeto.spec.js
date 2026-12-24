@@ -344,6 +344,45 @@ test("custo: cada cabo tem especificação (AS-080, AS-120, AS-200, Longo Vão) 
   await expect(page.locator(".custo-lv__dot").first().locator("xpath=..")).toContainText("FO-12 · AS-120");
 });
 
+test("PDF do levantamento guardado na nuvem: o projeto traz só o nome e o arquivo é baixado ao clicar", async ({ app: { page } }) => {
+  const PDF = "data:application/pdf;base64,JVBERi0xLjQK";
+  await page.evaluate((pdf) => {
+    window.__pdfPedidos = [];
+    DemandasNuvem.lerPdfLevantamento = async (demandaId, pdfId) => {
+      window.__pdfPedidos.push([demandaId, pdfId]);
+      return pdf;
+    };
+    const d = state.demandas.find((x) => x.id === "p3");
+    d.custo = { temLevantamento: true, valorProjeto: 1000 };
+    d.pdfLevantamento = { id: "a1", name: "custo-rota.pdf", uploadedAt: "2026-12-01", guardado: true };
+    delete d.__isMigrated;
+    openDemandaModal("p3");
+  }, PDF);
+  const botao = page.locator("[data-pdf-abrir]", { hasText: "custo-rota.pdf" });
+  await expect(botao).toBeVisible();
+  expect(await page.evaluate(() => window.__pdfPedidos.length)).toBe(0); // abrir o projeto não baixa o PDF
+  const [download] = await Promise.all([page.waitForEvent("download"), botao.click()]);
+  expect(download.suggestedFilename()).toBe("custo-rota.pdf");
+  expect(require("node:fs").readFileSync(await download.path(), "utf8")).toBe("%PDF-1.4\n");
+  // Segunda vez: já baixado nesta sessão, não busca de novo.
+  const [outro] = await Promise.all([page.waitForEvent("download"), botao.click()]);
+  expect(outro.suggestedFilename()).toBe("custo-rota.pdf");
+  expect(await page.evaluate(() => window.__pdfPedidos)).toEqual([["p3", "a1"]]);
+  // Na edição do custo, «Abrir PDF» também baixa.
+  await page.evaluate(() => secoesParaEdicao());
+  const [naEdicao] = await Promise.all([page.waitForEvent("download"), page.locator("#demPdfPreview [data-pdf-abrir]").click()]);
+  expect(naEdicao.suggestedFilename()).toBe("custo-rota.pdf");
+
+  // Sem arquivo guardado (PDF grande antigo): só o nome, sem botão.
+  await page.evaluate(() => {
+    const d = state.demandas.find((x) => x.id === "p3");
+    d.pdfLevantamento = { id: "a2", name: "grande.pdf", guardado: false };
+    openDemandaModal("p3");
+  });
+  await expect(page.locator(".custo-lv__pdf", { hasText: "grande.pdf" })).toBeVisible();
+  await expect(page.locator("[data-pdf-abrir]")).toHaveCount(0);
+});
+
 test("checklist: atividade cancelada sai do progresso, da próxima atividade, do card e do calendário, e não bloqueia a dependente", async ({ app: { page } }) => {
   await page.evaluate(() => {
     const d = (n) => addDaysISO(todayISODate(), n);
