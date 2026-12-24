@@ -12,7 +12,63 @@ function normalizePdfLevantamento(v) {
     name,
     dataUrl: dataUrl.length > 0 && dataUrl.length < 900000 ? dataUrl : "",
     uploadedAt: v.uploadedAt || "",
+    // O arquivo está guardado na nuvem (demanda_pdfs): a demanda traz só o nome, e o PDF é baixado ao abrir.
+    guardado: v.guardado === true,
   };
+}
+
+/** PDFs já baixados nesta sessão (por demanda e id): abrir de novo não gasta tráfego outra vez. */
+const pdfLevantamentoBaixados = new Map();
+
+/** Tem como abrir: o arquivo está aqui (acabou de ser escolhido) ou guardado na nuvem. */
+function pdfLevantamentoAbrivel(pdf) {
+  return !!(pdf?.dataUrl || pdf?.guardado);
+}
+
+/** Botão/link que abre o PDF; sem arquivo para abrir, só o texto `semArquivo`. */
+function pdfLevantamentoBotaoHtml(pdf, { classe, rotulo, semArquivo }) {
+  if (!pdfLevantamentoAbrivel(pdf)) return semArquivo;
+  return `<button type="button" class="${classe}" data-pdf-abrir="1" data-lv-acao="1">${rotulo}</button>`;
+}
+
+function dataUrlParaBlob(dataUrl) {
+  const [cabecalho, base64 = ""] = String(dataUrl).split(",", 2);
+  const binario = atob(base64);
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+  return new Blob([bytes], { type: /application\/(x-)?pdf/.test(cabecalho) ? cabecalho.slice(5).split(";")[0] : "application/pdf" });
+}
+
+/** Baixa o PDF do levantamento do projeto aberto: da memória se acabou de ser escolhido, senão da nuvem. */
+async function abrirPdfLevantamento(pdf = editingPdfLevantamento) {
+  if (!pdf) return;
+  const demandaId = (document.getElementById("demId")?.value || "").trim() || editingDemandaOpenId || "";
+  const chave = `${demandaId}|${pdf.id}`;
+  let dataUrl = pdf.dataUrl || pdfLevantamentoBaixados.get(chave) || "";
+  if (!dataUrl && pdf.guardado && typeof DemandasNuvem !== "undefined" && DemandasNuvem.lerPdfLevantamento) {
+    toast("Baixando PDF…");
+    try {
+      dataUrl = normalizePdfLevantamento({ name: pdf.name, dataUrl: await DemandasNuvem.lerPdfLevantamento(demandaId, pdf.id) })?.dataUrl || "";
+    } catch (e) {
+      DemandasLog.aviso("Baixar PDF do levantamento", e);
+      toast("Não foi possível baixar o PDF. Confira a conexão e tente de novo.");
+      return;
+    }
+    if (dataUrl) pdfLevantamentoBaixados.set(chave, dataUrl);
+  }
+  if (!dataUrl) {
+    toast("O arquivo deste PDF não está guardado — envie o PDF de novo");
+    return;
+  }
+  const url = URL.createObjectURL(dataUrlParaBlob(dataUrl));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = pdf.name || "levantamento.pdf";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function formatBr() {
@@ -284,9 +340,11 @@ function renderPdfLevantamentoPreview() {
     ? `<p class="pdf-rev__faltando"><strong>Não encontrados no PDF</strong> (preencha à mão se houver): ${escapeHtml(faltando.join(" · "))}</p>`
     : "";
 
-  const pdfLink = editingPdfLevantamento.dataUrl
-    ? `<a class="btn btn--ghost btn--sm" href="${editingPdfLevantamento.dataUrl}" download="${escapeHtml(editingPdfLevantamento.name)}" target="_blank" rel="noopener">Abrir PDF</a>`
-    : `<span class="muted small">(arquivo salvo sem cópia local — envie de novo para reler)</span>`;
+  const pdfLink = pdfLevantamentoBotaoHtml(editingPdfLevantamento, {
+    classe: "btn btn--ghost btn--sm",
+    rotulo: "Abrir PDF",
+    semArquivo: `<span class="muted small">(arquivo salvo sem cópia — envie de novo para reler)</span>`,
+  });
 
   wrap.innerHTML =
     `<div class="pdf-custo-preview__file">` +
@@ -313,6 +371,7 @@ function renderPdfLevantamentoPreview() {
     });
   });
 
+  wrap.querySelector("[data-pdf-abrir]")?.addEventListener("click", () => void abrirPdfLevantamento());
   document.getElementById("btnPdfRemove")?.addEventListener("click", () => {
     editingPdfLevantamento = null;
     lastPdfParseResult = null;

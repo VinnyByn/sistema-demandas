@@ -115,3 +115,14 @@ test("falha ao gravar o arquivo não registra um backup que não existe; falha n
     console.warn = avisoOriginal;
   }
 });
+
+test("backup leva o PDF do levantamento de volta para dentro do projeto (o Importar JSON restaura o arquivo)", async () => {
+  const PDF = "data:application/pdf;base64,JVBERi0xLjQK";
+  await banco.semear([{ id: "d3", dados: { titulo: "Com PDF", pdfLevantamento: { id: "p1", name: "custo.pdf", dataUrl: PDF } } }]);
+  await banco.db.exec(`update public.demandas set dados = public.demanda_guardar_pdf(id, dados) where id = 'd3'`);
+  assert.equal("dataUrl" in (await banco.lerDemanda("d3")).pdfLevantamento, false, "no banco, o PDF fica fora do projeto");
+  const storage = storageFalso();
+  const info = await gerarBackup({ admin: adminDeTeste(storage) });
+  const d3 = storage.arquivos.get(info.path).demandas.find((d) => d.id === "d3");
+  assert.deepEqual(d3.pdfLevantamento, { id: "p1", name: "custo.pdf", guardado: true, dataUrl: PDF });
+});

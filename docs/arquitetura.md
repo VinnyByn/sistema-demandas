@@ -11,7 +11,7 @@ flowchart LR
 
   Navegador -->|login| Auth
   Navegador -->|"lê tabelas, grava por funções SQL"| Banco
-  Banco -.->|"tempo real: este id mudou"| Navegador
+  Banco -.->|"tempo real: a linha que mudou"| Navegador
   Navegador -->|ações do servidor| Funcoes
   Funcoes --> Banco
   Funcoes --> Arquivos
@@ -31,7 +31,11 @@ flowchart LR
 
 **Só o servidor grava o vínculo com o Asana.** `demanda_salvar` ignora `asana`, `asanaTaskId`, `asanaTaskIds`, `asanaAnteriores` e `comentariosServidorAt`. Do `asanaAviso`, o app só marca o `cienteEm`.
 
-**O tempo real só avisa.** O aviso diz qual id mudou, e o app relê a linha, porque acima de 1 MB o aviso chega sem os dados. Aviso perdido não volta, então tudo é relido ao reconectar e ao voltar para a aba depois de 60 segundos.
+**O PDF do levantamento fica fora da demanda.** O arquivo vai para a tabela `demanda_pdfs`, que não está no tempo real, e a demanda guarda só `{ id, name, uploadedAt, guardado }`. O app manda o PDF novo em `pdfLevantamento.dataUrl` ao salvar, e `demanda_salvar` o separa. O arquivo só é baixado quando alguém clica para abri-lo. O backup diário devolve o PDF para dentro do projeto, para o *Importar JSON* restaurar o arquivo.
+
+**O tráfego de saída é contado.** O plano Free do Supabase tem 5 GB por mês de dados enviados aos navegadores. Cada alteração em uma demanda vai para todo mundo conectado, inclusive a marca de "editando", que se repete a cada 90 segundos. Por isso a demanda precisa ser leve.
+
+**O tempo real traz a linha.** O app usa a linha que veio no aviso. Ele só relê a linha quando o aviso chega sem os dados, o que acontece acima de 1 MB e na exclusão. Aviso perdido não volta, então tudo é relido ao reconectar e ao voltar para a aba depois de 10 minutos.
 
 ## Papéis
 

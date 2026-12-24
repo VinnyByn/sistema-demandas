@@ -358,9 +358,11 @@ function demSecaoLeituraHtml(key) {
           custoLvBloco(
             "📄",
             "PDF do levantamento",
-            editingPdfLevantamento.dataUrl
-              ? `<a href="${editingPdfLevantamento.dataUrl}" download="${nome}" target="_blank" rel="noopener" class="custo-lv__pdf" data-lv-acao="1">⬇ ${nome}</a>`
-              : `<p class="custo-lv__pdf">${nome}</p>`,
+            pdfLevantamentoBotaoHtml(editingPdfLevantamento, {
+              classe: "custo-lv__pdf custo-lv__pdf--botao",
+              rotulo: `⬇ ${nome}`,
+              semArquivo: `<p class="custo-lv__pdf">${nome}</p>`,
+            }),
             "",
           ),
         );
@@ -469,6 +471,11 @@ function initDemSecoesLeitura() {
     fs.querySelector(":scope > legend")?.after(box);
     box.addEventListener("click", (e) => {
       const alvo = e.target instanceof Element ? e.target : null;
+      if (alvo?.closest("[data-pdf-abrir]")) {
+        e.preventDefault();
+        void abrirPdfLevantamento();
+        return;
+      }
       if (alvo?.closest("[data-lv-asana-anexar]")) {
         e.preventDefault();
         document.getElementById("btnAnexarAsana")?.click();

@@ -10,7 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { ADMIN_TESTE } from "./ambiente.mjs";
 
 const PASTA_MIGRATIONS = fileURLToPath(new URL("../../../supabase/migrations/", import.meta.url));
-const TABELAS = "public.demandas, public.sistema_meta, public.sistema_backups, public.acessos_historico, public.asana_story_vinculos, public.asana_envios, public.asana_anexos, public.asana_webhooks, public.acessos_visto, public.acessos_entradas";
+const TABELAS = "public.demandas, public.sistema_meta, public.sistema_backups, public.acessos_historico, public.asana_story_vinculos, public.asana_envios, public.asana_anexos, public.asana_webhooks, public.acessos_visto, public.acessos_entradas, public.demanda_pdfs";
 
 const O_QUE_O_SUPABASE_TRAZ = `
   create role anon nologin;
