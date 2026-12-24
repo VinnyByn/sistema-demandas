@@ -19,6 +19,8 @@ create table if not exists public.demanda_pdfs (
   descartado_em timestamptz,
   primary key (demanda_id, id)
 );
+-- Para quem já rodou a primeira versão deste arquivo, sem a coluna.
+alter table public.demanda_pdfs add column if not exists descartado_em timestamptz;
 create index if not exists demanda_pdfs_descartado_idx on public.demanda_pdfs (descartado_em) where descartado_em is not null;
 
 alter table public.demanda_pdfs enable row level security;
