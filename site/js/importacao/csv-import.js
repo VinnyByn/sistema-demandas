@@ -628,7 +628,6 @@ const DemandasCsvImport = (function () {
       valorProjetoRealizado: valorRealizado,
       comentarios: buildComentariosImport(rec, existing, uid, now),
       imagens: existing?.imagens || [],
-      pdfLevantamento: existing?.pdfLevantamento,
       historicoEdicoes: existing?.historicoEdicoes || [],
       historicoAlertas: existing?.historicoAlertas || [],
       alertaSnooze: existing?.alertaSnooze || null,

@@ -4985,24 +4985,6 @@ html[data-theme="light"] .modal__foot-aviso { color: #b45309; }
   color: var(--muted);
 }
 .custo-lv__destaque strong { color: var(--text); font-size: 0.95rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.custo-lv__pdf {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--accent);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-a.custo-lv__pdf:hover,
-.custo-lv__pdf--botao:hover { text-decoration: underline; }
-.custo-lv__pdf--botao {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 @media (max-width: 640px) {
   .custo-lv__conta { flex-direction: column; margin-right: 0; padding-top: 1.6rem; }
   .custo-lv__op { display: none; }
@@ -5666,6 +5648,7 @@ html[data-theme="light"] .card__agora.is-wait { --tom: 100, 116, 139; }
 .pdf-rev__trecho::before { content: "PDF: " open-quote; font-family: inherit; }
 .pdf-rev__trecho::after { content: close-quote; }
 .pdf-rev__alerta { margin-left: 1.5rem; font-size: 0.74rem; font-weight: 600; color: #fbbf24; }
+.pdf-rev__acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .pdf-rev__faltando {
   margin: 0 0 0.6rem;
   padding: 0.45rem 0.6rem;

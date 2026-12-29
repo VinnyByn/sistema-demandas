@@ -489,11 +489,8 @@ function syncDemandaLinhaFromTipo() {
 }
 
 let editingImages = [];
-let editingPdfLevantamento = null;
-let lastPdfParseResult = null;
 /** Custo ao abrir o modal — restaurado ao remover PDF após aplicar dados. */
 let editingCustoBaseline = null;
-let pdfCustoAppliedInSession = false;
 let editingLancamentoCabos = [];
 let editingComentarios = [];
 let editingChecklist = [];

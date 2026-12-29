@@ -344,43 +344,101 @@ test("custo: cada cabo tem especificação (AS-080, AS-120, AS-200, Longo Vão) 
   await expect(page.locator(".custo-lv__dot").first().locator("xpath=..")).toContainText("FO-12 · AS-120");
 });
 
-test("PDF do levantamento guardado na nuvem: o projeto traz só o nome e o arquivo é baixado ao clicar", async ({ app: { page } }) => {
-  const PDF = "data:application/pdf;base64,JVBERi0xLjQK";
-  await page.evaluate((pdf) => {
-    window.__pdfPedidos = [];
-    DemandasNuvem.lerPdfLevantamento = async (demandaId, pdfId) => {
-      window.__pdfPedidos.push([demandaId, pdfId]);
-      return pdf;
+/** Abre o p3 na edição do custo, com a leitura do PDF trocada por um resultado fixo (o pdf.js vem de fora). */
+async function abrirCustoComPdf(page) {
+  await page.evaluate(() => {
+    window.__leituraPdf = {
+      values: { valorProjeto: 5000, qtdNovasPortas: 80, qtdCasas: 200, qtdPortasAtual: "", execucao: "Regional", custoRegional: 700 },
+      evidencias: { valorProjeto: "CAPEX R$ 5.000,00", qtdNovasPortas: "Portas 80", execucao: "Regional", cabos: { "FO-12": "FO-12 300 m" } },
+      cabos: [{ tipo: "FO-12", metragem: 300 }],
+      warnings: [],
     };
+    DemandasPdfCusto.extractTextFromPdfFile = async () => ({ text: "", tableCabos: [] });
+    DemandasPdfCusto.parseCustoText = () => window.__leituraPdf;
     const d = state.demandas.find((x) => x.id === "p3");
-    d.custo = { temLevantamento: true, valorProjeto: 1000 };
-    d.pdfLevantamento = { id: "a1", name: "custo-rota.pdf", uploadedAt: "2026-12-01", guardado: true };
+    d.cidade = "Betim - BET";
+    d.custo = { temLevantamento: true, valorProjeto: 1000, temLancamento: true, lancamento: { cabos: [{ id: "c1", tipo: "FO-12", espec: "AS-120", metragem: 50 }] } };
     delete d.__isMigrated;
     openDemandaModal("p3");
-  }, PDF);
-  const botao = page.locator("[data-pdf-abrir]", { hasText: "custo-rota.pdf" });
-  await expect(botao).toBeVisible();
-  expect(await page.evaluate(() => window.__pdfPedidos.length)).toBe(0); // abrir o projeto não baixa o PDF
-  const [download] = await Promise.all([page.waitForEvent("download"), botao.click()]);
-  expect(download.suggestedFilename()).toBe("custo-rota.pdf");
-  expect(require("node:fs").readFileSync(await download.path(), "utf8")).toBe("%PDF-1.4\n");
-  // Segunda vez: já baixado nesta sessão, não busca de novo.
-  const [outro] = await Promise.all([page.waitForEvent("download"), botao.click()]);
-  expect(outro.suggestedFilename()).toBe("custo-rota.pdf");
-  expect(await page.evaluate(() => window.__pdfPedidos)).toEqual([["p3", "a1"]]);
-  // Na edição do custo, «Abrir PDF» também baixa.
-  await page.evaluate(() => secoesParaEdicao());
-  const [naEdicao] = await Promise.all([page.waitForEvent("download"), page.locator("#demPdfPreview [data-pdf-abrir]").click()]);
-  expect(naEdicao.suggestedFilename()).toBe("custo-rota.pdf");
-
-  // Sem arquivo guardado (PDF grande antigo): só o nome, sem botão.
-  await page.evaluate(() => {
-    const d = state.demandas.find((x) => x.id === "p3");
-    d.pdfLevantamento = { id: "a2", name: "grande.pdf", guardado: false };
-    openDemandaModal("p3");
+    secoesParaEdicao();
   });
-  await expect(page.locator(".custo-lv__pdf", { hasText: "grande.pdf" })).toBeVisible();
-  await expect(page.locator("[data-pdf-abrir]")).toHaveCount(0);
+}
+const escolherPdf = (page) => page.setInputFiles("#demPdfInput", { name: "custo-rota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 conteudo-secreto") });
+
+test("PDF do levantamento: preenche os campos, pede confirmação e descarta o arquivo", async ({ app: { page } }) => {
+  await abrirCustoComPdf(page);
+  await escolherPdf(page);
+  // Já preenchido; o que não tem trecho que comprove (casas) fica desmarcado e vazio.
+  await expect(page.locator("#custoValorProjeto")).toHaveValue("5.000,00");
+  await expect(page.locator("#custoQtdNovasPortas")).toHaveValue("80");
+  await expect(page.locator("#custoQtdCasas")).toHaveValue("");
+  await expect(page.locator("#custoExecucaoRegional")).toHaveValue("700,00");
+  await expect(page.locator(".lancamento-metragem")).toHaveValue("300");
+  await expect(page.locator(".lancamento-espec option:checked")).toHaveText("AS-120");
+
+  // Desmarcar devolve só aquele campo ao valor de antes; o que foi digitado à mão nos outros fica.
+  await page.fill("#custoQtdNovasPortas", "95");
+  await page.uncheck('[data-pdf-sel="valorProjeto"]');
+  await expect(page.locator("#custoValorProjeto")).toHaveValue("1.000,00");
+  await expect(page.locator("#custoQtdNovasPortas")).toHaveValue("95");
+  await page.check('[data-pdf-sel="valorProjeto"]');
+  await page.check('[data-pdf-sel="qtdCasas"]');
+  await expect(page.locator("#custoQtdCasas")).toHaveValue("200");
+  await expect(page.locator("#btnPdfConfirmar")).toHaveText("✓ Confirmar 5 campo(s)");
+
+  // Sem confirmar, não salva.
+  await page.evaluate(() => (window.__salvos.length = 0));
+  await page.click("#btnSalvarDemanda");
+  await expect(page.locator("#toast")).toContainText("Confirme ou cancele");
+  expect(await page.evaluate(() => window.__salvos.filter((p) => p?.demanda).length)).toBe(0);
+
+  await page.click("#btnPdfConfirmar");
+  await expect(page.locator("#demPdfPreview")).toBeHidden();
+  expect(await page.evaluate(() => [pdfLeitura, document.getElementById("demPdfInput").files.length])).toEqual([null, 0]);
+  await page.click("#btnSalvarDemanda");
+  await expect(page.locator("#toast")).toContainText("Demanda salva");
+  const r = await page.evaluate(() => {
+    const demanda = window.__salvos.findLast((p) => p?.demanda).demanda;
+    return { custo: demanda.custo, tudo: JSON.stringify([demanda, state, { ...localStorage }]) };
+  });
+  expect([r.custo.valorProjeto, r.custo.qtdNovasPortas, r.custo.qtdCasas, r.custo.custoRegional, r.custo.lancamento.cabos[0].metragem]).toEqual([5000, 95, 200, 700, 300]);
+  for (const resto of ["custo-rota.pdf", "conteudo-secreto", "pdfLevantamento", "base64"]) expect(r.tudo, resto).not.toContain(resto);
+});
+
+test("PDF do levantamento: cancelar volta tudo; ler outro PDF não acumula; leitura demorada não preenche outro projeto", async ({ app: { page } }) => {
+  await abrirCustoComPdf(page);
+  const antes = await page.evaluate(() => JSON.stringify(readCustoFromForm()));
+  await escolherPdf(page);
+  await expect(page.locator("#btnPdfCancelar")).toBeVisible();
+  // Outro PDF, que só traz o valor: o que o primeiro preencheu sai.
+  await page.evaluate(() => (window.__leituraPdf = { values: { valorProjeto: 9000 }, evidencias: { valorProjeto: "x" }, cabos: [], warnings: [] }));
+  await escolherPdf(page);
+  await expect(page.locator("#custoValorProjeto")).toHaveValue("9.000,00");
+  await expect(page.locator(".lancamento-metragem")).toHaveValue("50");
+  await expect(page.locator("#demTemPortas")).toHaveValue("nao");
+  await page.click("#btnPdfCancelar");
+  await expect(page.locator("#demPdfPreview")).toBeHidden();
+  expect(await page.evaluate(() => JSON.stringify(readCustoFromForm()))).toBe(antes);
+
+  // PDF sem nada reconhecido: nada muda e nada fica pendente.
+  await page.evaluate(() => (window.__leituraPdf = { values: {}, evidencias: {}, cabos: [], warnings: [] }));
+  await escolherPdf(page);
+  await expect(page.locator("#toast")).toContainText("Nenhum campo reconhecido");
+  expect(await page.evaluate(() => [pdfLeitura, JSON.stringify(readCustoFromForm())])).toEqual([null, antes]);
+
+  // A leitura termina depois que a pessoa já abriu outro projeto.
+  await page.evaluate(() => {
+    window.__leituraPdf = { values: { valorProjeto: 7777 }, evidencias: { valorProjeto: "x" }, cabos: [], warnings: [] };
+    DemandasPdfCusto.extractTextFromPdfFile = () => new Promise((ok) => (window.__terminarLeitura = () => ok({ text: "", tableCabos: [] })));
+  });
+  await escolherPdf(page);
+  await page.evaluate(async () => {
+    closeDemandaModal();
+    openDemandaModal("p4");
+    window.__terminarLeitura();
+    await new Promise((ok) => setTimeout(ok, 50));
+  });
+  expect(await page.evaluate(() => [pdfLeitura, readCustoFromForm().valorProjeto])).toEqual([null, ""]);
 });
 
 test("checklist: atividade cancelada sai do progresso, da próxima atividade, do card e do calendário, e não bloqueia a dependente", async ({ app: { page } }) => {

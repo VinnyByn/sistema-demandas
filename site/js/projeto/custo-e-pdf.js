@@ -2,75 +2,6 @@
  * Levantamento de custo, leitura do PDF, portas e lançamento.
  * Só declarações (funções e constantes); o que roda ao abrir a página fica em app.js.
  */
-function normalizePdfLevantamento(v) {
-  if (!v || typeof v !== "object") return null;
-  const name = String(v.name || "").trim();
-  if (!name) return null;
-  const dataUrl = typeof v.dataUrl === "string" && /^data:(application\/(pdf|x-pdf|octet-stream))?;base64,[A-Za-z0-9+/=]*$/.test(v.dataUrl) ? v.dataUrl : "";
-  return {
-    id: v.id || uid(),
-    name,
-    dataUrl: dataUrl.length > 0 && dataUrl.length < 900000 ? dataUrl : "",
-    uploadedAt: v.uploadedAt || "",
-    // O arquivo está guardado na nuvem (demanda_pdfs): a demanda traz só o nome, e o PDF é baixado ao abrir.
-    guardado: v.guardado === true,
-  };
-}
-
-/** PDFs já baixados nesta sessão (por demanda e id): abrir de novo não gasta tráfego outra vez. */
-const pdfLevantamentoBaixados = new Map();
-
-/** Tem como abrir: o arquivo está aqui (acabou de ser escolhido) ou guardado na nuvem. */
-function pdfLevantamentoAbrivel(pdf) {
-  return !!(pdf?.dataUrl || pdf?.guardado);
-}
-
-/** Botão/link que abre o PDF; sem arquivo para abrir, só o texto `semArquivo`. */
-function pdfLevantamentoBotaoHtml(pdf, { classe, rotulo, semArquivo }) {
-  if (!pdfLevantamentoAbrivel(pdf)) return semArquivo;
-  return `<button type="button" class="${classe}" data-pdf-abrir="1" data-lv-acao="1">${rotulo}</button>`;
-}
-
-function dataUrlParaBlob(dataUrl) {
-  const [cabecalho, base64 = ""] = String(dataUrl).split(",", 2);
-  const binario = atob(base64);
-  const bytes = new Uint8Array(binario.length);
-  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
-  return new Blob([bytes], { type: /application\/(x-)?pdf/.test(cabecalho) ? cabecalho.slice(5).split(";")[0] : "application/pdf" });
-}
-
-/** Baixa o PDF do levantamento do projeto aberto: da memória se acabou de ser escolhido, senão da nuvem. */
-async function abrirPdfLevantamento(pdf = editingPdfLevantamento) {
-  if (!pdf) return;
-  const demandaId = (document.getElementById("demId")?.value || "").trim() || editingDemandaOpenId || "";
-  const chave = `${demandaId}|${pdf.id}`;
-  let dataUrl = pdf.dataUrl || pdfLevantamentoBaixados.get(chave) || "";
-  if (!dataUrl && pdf.guardado && typeof DemandasNuvem !== "undefined" && DemandasNuvem.lerPdfLevantamento) {
-    toast("Baixando PDF…");
-    try {
-      dataUrl = normalizePdfLevantamento({ name: pdf.name, dataUrl: await DemandasNuvem.lerPdfLevantamento(demandaId, pdf.id) })?.dataUrl || "";
-    } catch (e) {
-      DemandasLog.aviso("Baixar PDF do levantamento", e);
-      toast("Não foi possível baixar o PDF. Confira a conexão e tente de novo.");
-      return;
-    }
-    if (dataUrl) pdfLevantamentoBaixados.set(chave, dataUrl);
-  }
-  if (!dataUrl) {
-    toast("O arquivo deste PDF não está guardado — envie o PDF de novo");
-    return;
-  }
-  const url = URL.createObjectURL(dataUrlParaBlob(dataUrl));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = pdf.name || "levantamento.pdf";
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
 function formatBr() {
   return window.DemandasFormatBr || {};
 }
@@ -185,12 +116,6 @@ function applyCustoToForm(custoRaw) {
   }
 }
 
-/** Zera custo e volta padrão (sem levantamento, execução «Não se aplica»). */
-function resetCustoFormAfterPdfRemove() {
-  applyCustoToForm(emptyCusto());
-  pdfCustoAppliedInSession = false;
-}
-
 /** Itens revisáveis do PDF (um por linha da revisão), na ordem em que aparecem. */
 function pdfItensRevisao(parsed) {
   const v = parsed?.values || {};
@@ -228,57 +153,67 @@ function pdfCamposNaoEncontrados(parsed) {
   return falta;
 }
 
-/** Seleção da revisão: começa marcando só o que tem trecho do PDF que comprove o valor. */
-let pdfSelecao = new Set();
+/**
+ * Leitura de PDF esperando confirmação: { nome, parsed, selecao, custoAntes }. Fica só na memória, sem o arquivo:
+ * o PDF é lido, preenche os campos de custo e é descartado. Nada dele vai para o projeto nem para a nuvem.
+ */
+let pdfLeitura = null;
+/** Muda ao abrir ou fechar um projeto: uma leitura demorada não pode preencher outro projeto. */
+let pdfLeituraVez = 0;
 
-function iniciarSelecaoPdf(parsed) {
-  pdfSelecao = new Set(pdfItensRevisao(parsed).filter((it) => it.trecho).map((it) => it.chave));
+const PDF_CHAVES_PORTAS = ["qtdNovasPortas", "qtdCasas", "qtdPortasAtual"];
+
+function encerrarLeituraPdf() {
+  pdfLeitura = null;
+  pdfLeituraVez += 1;
+  renderPdfLeitura();
 }
 
-function applyPdfCustoToForm(parsed, selecao = pdfSelecao) {
-  if (!parsed) return;
+/** Custo com um item do PDF preenchido (marcado) ou de volta ao valor de antes da leitura (desmarcado). */
+function custoComItemDoPdf(custo, chave) {
+  const { parsed, selecao, custoAntes } = pdfLeitura;
   const v = parsed.values || {};
-  const sel = (k) => selecao.has(k);
-  const cabosSel = (parsed.cabos || []).filter((c) => sel(`cabo:${c.tipo}`));
-  const portasSel = ["qtdNovasPortas", "qtdCasas", "qtdPortasAtual"].filter(sel);
-  if (!sel("valorProjeto") && !sel("execucao") && !portasSel.length && !cabosSel.length) {
-    toast("Marque ao menos um campo para aplicar");
-    return;
-  }
-  // Só os campos marcados são alterados; o resto do formulário fica como está.
-  document.getElementById("demTemLevantamento").value = "sim";
-  toggleCustoFields();
-  if (sel("valorProjeto")) {
-    setCustoInputVal("custoValorProjeto", v.valorProjeto);
-    recalcCustoValores();
-  }
-  if (sel("execucao") && v.execucao) {
-    const selExec = document.getElementById("custoExecucao");
-    if (selExec) selExec.value = normalizeExecucaoCusto(v.execucao);
-    setCustoInputVal("custoExecucaoRegional", v.custoRegional);
-    setCustoInputVal("custoExecucaoTerceirizada", v.custoTerceirizada);
-    toggleExecucaoCustoFields();
-  }
-  if (portasSel.length) {
-    document.getElementById("demTemPortas").value = "sim";
-    togglePortasFields();
-    const ids = { qtdCasas: "custoQtdCasas", qtdPortasAtual: "custoQtdPortasAtual", qtdNovasPortas: "custoQtdNovasPortas" };
-    for (const k of portasSel) setCustoInputVal(ids[k], v[k]);
-    recalcPenetracaoPortas();
-    recalcValorPorPortaNova();
-  }
-  if (cabosSel.length) {
-    document.getElementById("demTemLancamento").value = "sim";
+  const marcado = selecao.has(chave);
+  const valor = (campo) => (marcado ? v[campo] : custoAntes[campo]) ?? "";
+  const novo = { ...custo, temLevantamento: true };
+  if (chave === "valorProjeto") {
+    novo.valorProjeto = valor("valorProjeto");
+  } else if (chave === "execucao") {
+    novo.execucao = normalizeExecucaoCusto(marcado ? v.execucao : custoAntes.execucao);
+    novo.custoRegional = valor("custoRegional");
+    novo.custoTerceirizada = valor("custoTerceirizada");
+  } else if (PDF_CHAVES_PORTAS.includes(chave)) {
+    novo[chave] = valor(chave);
+    novo.temPortas = !!custoAntes.temPortas || PDF_CHAVES_PORTAS.some((k) => selecao.has(k));
+  } else if (chave.startsWith("cabo:")) {
+    const doPdf = (parsed.cabos || []).filter((c) => selecao.has(`cabo:${c.tipo}`));
+    const antes = custoAntes.lancamento?.cabos || [];
+    const agora = custo.lancamento?.cabos || [];
+    novo.temLancamento = doPdf.length ? true : !!custoAntes.temLancamento;
     // O PDF não traz a especificação: aproveita a que já estava no cabo do mesmo tipo.
-    const especAntes = new Map(readLancamentoCabosFromDom().filter((c) => c.espec).map((c) => [c.tipo, c.espec]));
-    editingLancamentoCabos = cabosSel.map((c) => ({ id: uid(), tipo: c.tipo, espec: especAntes.get(c.tipo) || "", metragem: c.metragem }));
-    toggleLancamentoFields();
-    renderLancamentoCabos();
-    recalcTotalMetragem();
+    const espec = (tipo) => agora.find((c) => c.tipo === tipo && c.espec)?.espec || antes.find((c) => c.tipo === tipo && c.espec)?.espec || "";
+    novo.lancamento = { cabos: doPdf.length ? doPdf.map((c) => ({ id: uid(), tipo: c.tipo, espec: espec(c.tipo), metragem: c.metragem })) : antes };
   }
-  pdfCustoAppliedInSession = true;
-  const n = (sel("valorProjeto") ? 1 : 0) + (sel("execucao") ? 1 : 0) + portasSel.length + cabosSel.length;
-  toast(`${n} campo(s) do PDF aplicado(s) — confira e salve o projeto`);
+  return novo;
+}
+
+/** Leva para o formulário só os itens pedidos: o que a pessoa digitou nos outros campos fica como está. */
+function preencherItensDoPdf(chaves) {
+  applyCustoToForm(chaves.reduce(custoComItemDoPdf, readCustoFromForm()));
+}
+
+function confirmarLeituraPdf() {
+  if (!pdfLeitura?.selecao.size) return;
+  encerrarLeituraPdf();
+  toast("Dados confirmados e PDF descartado — salve o projeto para gravar");
+}
+
+function cancelarLeituraPdf({ avisar = true } = {}) {
+  if (!pdfLeitura) return;
+  pdfLeitura.selecao.clear();
+  preencherItensDoPdf(pdfItensRevisao(pdfLeitura.parsed).map((it) => it.chave));
+  encerrarLeituraPdf();
+  if (avisar) toast("Leitura cancelada — os campos voltaram ao que eram");
 }
 
 function pdfPreviewValor(k, val) {
@@ -299,93 +234,63 @@ function setPdfPickLabel(text) {
   if (label) label.textContent = text;
 }
 
-function renderPdfLevantamentoPreview() {
+function renderPdfLeitura() {
   const wrap = document.getElementById("demPdfPreview");
   if (!wrap) return;
-
-  if (!editingPdfLevantamento) {
+  if (!pdfLeitura) {
     wrap.hidden = true;
     wrap.innerHTML = "";
-    setPdfPickLabel("Escolher PDF");
+    setPdfPickLabel("Preencher com PDF");
     return;
   }
-  setPdfPickLabel("Trocar PDF");
-
+  setPdfPickLabel("Ler outro PDF");
   wrap.hidden = false;
-  const parsed = lastPdfParseResult;
-  const itens = parsed ? pdfItensRevisao(parsed) : [];
-  const faltando = parsed ? pdfCamposNaoEncontrados(parsed) : [];
-  const warns = (parsed?.warnings || [])
-    .map((w) => `<p class="pdf-custo-preview__warn">${escapeHtml(w)}</p>`)
-    .join("");
-  const canApply = itens.length > 0;
-  const revisao = itens.length
-    ? `<p class="pdf-rev__intro">Confira o que foi lido. <strong>Só os campos marcados serão aplicados</strong> — desmarque o que estiver errado.</p>` +
-      `<ul class="pdf-rev">${itens
-        .map(
-          (it) =>
-            `<li class="pdf-rev__item${it.trecho ? "" : " is-sem-trecho"}">` +
-            `<label class="pdf-rev__linha"><input type="checkbox" data-pdf-sel="${escapeHtml(it.chave)}"${pdfSelecao.has(it.chave) ? " checked" : ""} />` +
-            `<span class="pdf-rev__rotulo">${escapeHtml(it.rotulo)}</span><strong class="pdf-rev__valor">${escapeHtml(it.valorTxt)}</strong></label>` +
-            (it.trecho
-              ? `<q class="pdf-rev__trecho" title="Trecho do PDF">${escapeHtml(it.trecho)}</q>`
-              : `<span class="pdf-rev__alerta">⚠ Não localizei a linha do PDF com este valor — confira antes de marcar.</span>`) +
-            `</li>`,
-        )
-        .join("")}</ul>`
-    : parsed
-      ? `<p class="muted small">Nenhum campo reconhecido no PDF.</p>`
-      : "";
-  const faltandoHtml = faltando.length
-    ? `<p class="pdf-rev__faltando"><strong>Não encontrados no PDF</strong> (preencha à mão se houver): ${escapeHtml(faltando.join(" · "))}</p>`
-    : "";
 
-  const pdfLink = pdfLevantamentoBotaoHtml(editingPdfLevantamento, {
-    classe: "btn btn--ghost btn--sm",
-    rotulo: "Abrir PDF",
-    semArquivo: `<span class="muted small">(arquivo salvo sem cópia — envie de novo para reler)</span>`,
-  });
+  const { nome, parsed, selecao } = pdfLeitura;
+  const itens = pdfItensRevisao(parsed);
+  const faltando = pdfCamposNaoEncontrados(parsed);
+  const rotuloConfirmar = () => `✓ Confirmar ${selecao.size} campo(s)`;
 
   wrap.innerHTML =
-    `<div class="pdf-custo-preview__file">` +
-    `<span class="pdf-custo-preview__name">${escapeHtml(editingPdfLevantamento.name)}</span>` +
-    pdfLink +
-    `<button type="button" class="btn btn--ghost btn--sm" id="btnPdfRemove">Remover PDF</button>` +
-    `</div>` +
-    warns +
-    revisao +
-    faltandoHtml +
-    (canApply
-      ? `<button type="button" class="btn btn--primary btn--sm" id="btnPdfApply">Aplicar ${pdfSelecao.size} campo(s) marcado(s)</button>`
-      : "");
+    `<div class="pdf-custo-preview__file"><span class="pdf-custo-preview__name">${escapeHtml(nome)}</span></div>` +
+    (parsed.warnings || []).map((w) => `<p class="pdf-custo-preview__warn">${escapeHtml(w)}</p>`).join("") +
+    `<p class="pdf-rev__intro"><strong>Já preenchi os campos marcados. Confira e confirme.</strong> ` +
+    `Ao desmarcar, o campo volta ao valor de antes.</p>` +
+    `<ul class="pdf-rev">${itens
+      .map(
+        (it) =>
+          `<li class="pdf-rev__item${it.trecho ? "" : " is-sem-trecho"}">` +
+          `<label class="pdf-rev__linha"><input type="checkbox" data-pdf-sel="${escapeHtml(it.chave)}"${selecao.has(it.chave) ? " checked" : ""} />` +
+          `<span class="pdf-rev__rotulo">${escapeHtml(it.rotulo)}</span><strong class="pdf-rev__valor">${escapeHtml(it.valorTxt)}</strong></label>` +
+          (it.trecho
+            ? `<q class="pdf-rev__trecho" title="Trecho do PDF">${escapeHtml(it.trecho)}</q>`
+            : `<span class="pdf-rev__alerta">⚠ Não localizei a linha do PDF com este valor — confira antes de marcar.</span>`) +
+          `</li>`,
+      )
+      .join("")}</ul>` +
+    (faltando.length
+      ? `<p class="pdf-rev__faltando"><strong>Não encontrados no PDF</strong> (preencha à mão se houver): ${escapeHtml(faltando.join(" · "))}</p>`
+      : "") +
+    `<div class="pdf-rev__acoes">` +
+    `<button type="button" class="btn btn--primary btn--sm" id="btnPdfConfirmar"${selecao.size ? "" : " disabled"}>${rotuloConfirmar()}</button>` +
+    `<button type="button" class="btn btn--ghost btn--sm" id="btnPdfCancelar">Cancelar leitura</button>` +
+    `</div>`;
 
   wrap.querySelectorAll("[data-pdf-sel]").forEach((cb) => {
     cb.addEventListener("change", () => {
-      if (cb.checked) pdfSelecao.add(cb.dataset.pdfSel);
-      else pdfSelecao.delete(cb.dataset.pdfSel);
-      const btn = document.getElementById("btnPdfApply");
-      if (btn) {
-        btn.textContent = `Aplicar ${pdfSelecao.size} campo(s) marcado(s)`;
-        btn.disabled = pdfSelecao.size === 0;
-      }
+      if (cb.checked) selecao.add(cb.dataset.pdfSel);
+      else selecao.delete(cb.dataset.pdfSel);
+      preencherItensDoPdf([cb.dataset.pdfSel]);
+      const btn = document.getElementById("btnPdfConfirmar");
+      btn.textContent = rotuloConfirmar();
+      btn.disabled = !selecao.size;
     });
   });
-
-  wrap.querySelector("[data-pdf-abrir]")?.addEventListener("click", () => void abrirPdfLevantamento());
-  document.getElementById("btnPdfRemove")?.addEventListener("click", () => {
-    editingPdfLevantamento = null;
-    lastPdfParseResult = null;
-    const inp = document.getElementById("demPdfInput");
-    if (inp) inp.value = "";
-    resetCustoFormAfterPdfRemove();
-    renderPdfLevantamentoPreview();
-    toast("PDF removido — campos de custo zerados (padrão: Não se aplica)");
-  });
-  document.getElementById("btnPdfApply")?.addEventListener("click", () => {
-    applyPdfCustoToForm(lastPdfParseResult, pdfSelecao);
-  });
+  document.getElementById("btnPdfConfirmar").addEventListener("click", confirmarLeituraPdf);
+  document.getElementById("btnPdfCancelar").addEventListener("click", () => cancelarLeituraPdf());
 }
 
+/** Lê o PDF no próprio navegador, preenche os campos e pede confirmação. O arquivo não é guardado em lugar nenhum. */
 async function handleDemPdfUpload(file) {
   const api = window.DemandasPdfCusto;
   if (!api) {
@@ -396,42 +301,37 @@ async function handleDemPdfUpload(file) {
     toast("PDF muito grande (máx. 12 MB)");
     return;
   }
+  cancelarLeituraPdf({ avisar: false }); // outro PDF por cima: antes, desfaz o que o anterior preencheu
+  const vez = ++pdfLeituraVez;
   const preview = document.getElementById("demPdfPreview");
   if (preview) {
     preview.hidden = false;
     preview.innerHTML = '<p class="muted small">Lendo PDF…</p>';
   }
+  let parsed;
   try {
-    const extracted = await api.extractTextFromPdfFile(file);
-    lastPdfParseResult = api.parseCustoText(extracted);
-    iniciarSelecaoPdf(lastPdfParseResult);
-    const dataUrl = await new Promise((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = reject;
-      fr.readAsDataURL(file);
-    });
-    editingPdfLevantamento = {
-      id: uid(),
-      name: file.name,
-      dataUrl: String(dataUrl).length < 900000 ? dataUrl : "",
-      uploadedAt: new Date().toISOString(),
-    };
-    renderPdfLevantamentoPreview();
-    const itens = pdfItensRevisao(lastPdfParseResult);
-    const semTrecho = itens.filter((it) => !it.trecho).length;
-    toast(
-      itens.length
-        ? `${itens.length} campo(s) lido(s) do PDF${semTrecho ? ` · ${semTrecho} para conferir` : ""} — revise e clique em Aplicar`
-        : "Nenhum campo reconhecido no PDF — preencha à mão",
-    );
+    parsed = api.parseCustoText(await api.extractTextFromPdfFile(file));
   } catch (e) {
-    DemandasLog.erro("Erro inesperado", e);
-    lastPdfParseResult = null;
-    editingPdfLevantamento = null;
-    renderPdfLevantamentoPreview();
+    if (vez !== pdfLeituraVez) return;
+    DemandasLog.erro("Ler PDF do levantamento", e);
+    encerrarLeituraPdf();
     toast(e.message || "Não foi possível ler o PDF");
+    return;
   }
+  if (vez !== pdfLeituraVez) return; // o projeto foi fechado ou trocado enquanto lia
+  const itens = pdfItensRevisao(parsed);
+  if (!itens.length) {
+    encerrarLeituraPdf();
+    toast("Nenhum campo reconhecido no PDF — preencha à mão");
+    return;
+  }
+  // Começa marcando só o que tem um trecho do PDF que comprove o valor.
+  const selecao = new Set(itens.filter((it) => it.trecho).map((it) => it.chave));
+  pdfLeitura = { nome: file.name, parsed, selecao, custoAntes: readCustoFromForm() };
+  preencherItensDoPdf([...selecao]);
+  renderPdfLeitura();
+  const semTrecho = itens.length - selecao.size;
+  toast(`${selecao.size} campo(s) preenchido(s)${semTrecho ? ` · ${semTrecho} para conferir` : ""} — confira e confirme`);
 }
 
 function togglePortasFields() {

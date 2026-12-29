@@ -15,7 +15,6 @@ const CAMPOS_QUE_PRECISAM_APARECER = [
   "ativa.check.who",
   "ativa.edicao.autor",
   "ativa.edicao.de",
-  "ativa.pdf.nome",
   "ativa.aviso.texto",
   "lixo.titulo",
   "arq.titulo",
@@ -138,7 +137,12 @@ async function percorrerTelas(page) {
         renderTimelineResumo();
       });
       await passo("custo e pdf", () => {
-        renderPdfLevantamentoPreview();
+        // Nome, trechos e avisos vêm do arquivo de outra pessoa: também são texto não confiável.
+        const x = '"><img src=x onerror="window.__xss=1">';
+        const parsed = { values: { valorProjeto: 10, execucao: x }, evidencias: { valorProjeto: x }, cabos: [{ tipo: x, metragem: 5 }], warnings: [x] };
+        pdfLeitura = { nome: x, parsed, selecao: new Set(["valorProjeto"]), custoAntes: readCustoFromForm() };
+        renderPdfLeitura();
+        encerrarLeituraPdf();
         renderLancamentoCabos();
       });
       await passo("asana", () => {
@@ -326,15 +330,6 @@ test.describe("HTML gravado nos campos", () => {
     for (const href of hrefs) expect(href).toMatch(/^https:/);
   });
 
-  test("PDF com endereço que não é PDF é descartado", async ({ app: { page } }) => {
-    const urls = await page.evaluate(() => [
-      normalizePdfLevantamento({ name: "a", dataUrl: "javascript:alert(1)" }).dataUrl,
-      normalizePdfLevantamento({ name: "a", dataUrl: 'data:application/pdf;base64,AA"><img src=x>' }).dataUrl,
-      normalizePdfLevantamento({ name: "a", dataUrl: "data:text/html;base64,AAAA" }).dataUrl,
-      normalizePdfLevantamento({ name: "a", dataUrl: "data:application/pdf;base64,AAAA" }).dataUrl,
-    ]);
-    expect(urls).toEqual(["", "", "", "data:application/pdf;base64,AAAA"]);
-  });
 });
 
 test("console: usar o app e provocar falhas não escreve dados da equipe nem dos projetos", async ({ app: { page, saidaConsole } }) => {

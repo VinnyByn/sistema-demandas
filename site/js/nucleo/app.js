@@ -386,6 +386,12 @@ document.getElementById("custoQtdNovasPortas")?.addEventListener("blur", (e) => 
 
 document.getElementById("btnSalvarDemanda")?.addEventListener("click", async () => {
   if (!requireWriteAccess()) return;
+  if (pdfLeitura) {
+    toast("Confirme ou cancele os dados lidos do PDF antes de salvar");
+    document.getElementById("demPdfPreview")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById("btnPdfConfirmar")?.focus({ preventScroll: true });
+    return;
+  }
   const id = document.getElementById("demId").value || uid();
   let existing = state.demandas.find((x) => x.id === id);
   let fotosSalvar = [];
@@ -434,7 +440,6 @@ document.getElementById("btnSalvarDemanda")?.addEventListener("click", async () 
     descricao: document.getElementById("demDescricao").value,
     comentarios: normalizeComentarios(mesclarComentariosDoServidor(editingComentarios, existing?.comentarios)),
     custo: readCustoFromForm(),
-    pdfLevantamento: editingPdfLevantamento,
     imagens: existing?.imagens?.length ? existing.imagens : editingImages,
     historicoStatus: existing?.historicoStatus || [],
     historicoEdicoes: Array.isArray(existing?.historicoEdicoes) ? [...existing.historicoEdicoes] : [],

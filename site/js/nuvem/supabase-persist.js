@@ -1,8 +1,7 @@
 // Dados na nuvem (Supabase): uma linha por demanda em `demandas` e o restante em `sistema_meta`.
 // O aviso do tempo real já traz a linha nova e ela é usada direto; só é relida quando o aviso chega sem `dados`
 // (acima de 1 MB, ou na exclusão). Aviso perdido não volta sozinho, então tudo é relido ao reconectar e ao voltar
-// para a aba depois de um tempo. Tudo isso conta no tráfego de saída do plano: o PDF do levantamento fica fora da
-// demanda (tabela demanda_pdfs) e só é baixado quando alguém abre.
+// para a aba depois de um tempo. Tudo isso conta no tráfego de saída do plano: nenhum arquivo deve ir dentro da demanda.
 const DemandasNuvem = (function () {
   const FUNCAO_API = "api";
   const BUCKET_BACKUPS = "backups";
@@ -517,15 +516,6 @@ const DemandasNuvem = (function () {
     return { data };
   }
 
-  /** Conteúdo (data:application/pdf;base64,…) do PDF do levantamento, lido só quando alguém abre o arquivo. */
-  async function lerPdfLevantamento(demandaId, pdfId) {
-    if (!nuvemConfigurada() || !cliente() || !demandaId || !pdfId) return "";
-    const linha = await executar(
-      cliente().from("demanda_pdfs").select("conteudo").eq("demanda_id", demandaId).eq("id", pdfId).maybeSingle(),
-    );
-    return linha?.conteudo || "";
-  }
-
   async function ultimoBackup() {
     const linha = await executar(cliente().from("sistema_backups").select("info").eq("id", "ultimo").maybeSingle());
     return linha?.info || null;
@@ -556,6 +546,5 @@ const DemandasNuvem = (function () {
     ultimoBackup,
     listarBackups,
     linkDoBackup,
-    lerPdfLevantamento,
   };
 })();

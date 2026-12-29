@@ -352,21 +352,6 @@ function demSecaoLeituraHtml(key) {
         const idx = blocos.length && blocos[blocos.length - 1].includes('data-bloco="Execução"') ? blocos.length - 1 : blocos.length;
         blocos.splice(idx, 0, custoLvBloco("🧵", "Lançamento", `<p class="custo-lv__big">${escapeHtml(totalTxt)} <small>m de cabo</small></p>`, detalhe));
       }
-      if (editingPdfLevantamento?.name) {
-        const nome = escapeHtml(editingPdfLevantamento.name);
-        blocos.push(
-          custoLvBloco(
-            "📄",
-            "PDF do levantamento",
-            pdfLevantamentoBotaoHtml(editingPdfLevantamento, {
-              classe: "custo-lv__pdf custo-lv__pdf--botao",
-              rotulo: `⬇ ${nome}`,
-              semArquivo: `<p class="custo-lv__pdf">${nome}</p>`,
-            }),
-            "",
-          ),
-        );
-      }
       return `<div class="custo-lv">${conta}${blocos.length ? `<div class="custo-lv__blocos">${blocos.join("")}</div>` : ""}</div>`;
     }
     case "referencias": {
@@ -471,11 +456,6 @@ function initDemSecoesLeitura() {
     fs.querySelector(":scope > legend")?.after(box);
     box.addEventListener("click", (e) => {
       const alvo = e.target instanceof Element ? e.target : null;
-      if (alvo?.closest("[data-pdf-abrir]")) {
-        e.preventDefault();
-        void abrirPdfLevantamento();
-        return;
-      }
       if (alvo?.closest("[data-lv-asana-anexar]")) {
         e.preventDefault();
         document.getElementById("btnAnexarAsana")?.click();
@@ -798,13 +778,9 @@ function openDemandaModal(id) {
   if (elOsAniel) elOsAniel.value = dm?.osAniel || "";
   syncDemAsanaUi();
   editingCustoBaseline = JSON.parse(JSON.stringify(normalizeCusto(d?.custo)));
-  pdfCustoAppliedInSession = false;
+  encerrarLeituraPdf();
   applyCustoToForm(editingCustoBaseline);
   editingImages = JSON.parse(JSON.stringify(d?.imagens || []));
-  editingPdfLevantamento = d?.pdfLevantamento
-    ? JSON.parse(JSON.stringify(normalizePdfLevantamento(d.pdfLevantamento)))
-    : null;
-  lastPdfParseResult = null;
   editingComentarios = JSON.parse(JSON.stringify(normalizeComentarios(dm?.comentarios || d?.comentarios || [])));
   comentariosApagadosNoModal.clear();
   editingChecklist = JSON.parse(JSON.stringify(normalizeChecklist(dm?.checklist || d?.checklist || [])));
@@ -839,7 +815,6 @@ function openDemandaModal(id) {
   if (comentarioNovo) comentarioNovo.value = "";
   renderComentariosList();
   syncComentarioCompose();
-  renderPdfLevantamentoPreview();
   renderTimeline(d);
   bindMotivosAtrasoUi();
   syncDemConclusaoFields();
