@@ -1096,15 +1096,21 @@
       throw new Error("Biblioteca PDF.js não carregou. Recarregue a página (Ctrl+F5).");
     }
     const data = await file.arrayBuffer();
-    const pdf = await lib.getDocument({ data }).promise;
+    const leitura = lib.getDocument({ data });
     const parts = [];
     const tableCabos = [];
-    for (let p = 1; p <= pdf.numPages; p++) {
-      const page = await pdf.getPage(p);
-      const pageText = await extractPageTextWithLines(page);
-      parts.push(pageText);
-      const fromTable = await extractTableCabosFromPage(page);
-      if (fromTable.length) tableCabos.push(...fromTable);
+    try {
+      const pdf = await leitura.promise;
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const pageText = await extractPageTextWithLines(page);
+        parts.push(pageText);
+        const fromTable = await extractTableCabosFromPage(page);
+        if (fromTable.length) tableCabos.push(...fromTable);
+      }
+    } finally {
+      // Descarta o arquivo da memória assim que o texto foi lido (ou se a leitura falhar).
+      await leitura.destroy?.()?.catch?.(() => {});
     }
     return {
       text: parts.join(PDF_PAGE_SEP),

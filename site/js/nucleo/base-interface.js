@@ -123,7 +123,6 @@ function migrateDemanda(d) {
       return Number.isFinite(n) ? n : "";
     })(),
     custo: normalizeCusto(d.custo),
-    pdfLevantamento: normalizePdfLevantamento(d.pdfLevantamento),
     imagens: Array.isArray(d.imagens) ? d.imagens : [],
     historicoStatus: normalizeHistoricoStatus(d.historicoStatus),
     checklist: normalizeChecklist(d.checklist),

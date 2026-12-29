@@ -1132,7 +1132,6 @@ function demFormSnapshot() {
     cidades: editingCidadesExtra,
     projetistas: editingProjetistasExtra,
     cabos: editingLancamentoCabos,
-    pdf: editingPdfLevantamento?.name || "",
     timeline,
   });
 }
@@ -1180,7 +1179,7 @@ function closeDemandaModal() {
   ownAsanaSyncId = "";
   ownWriteGraceUntil = 0;
   editingCustoBaseline = null;
-  pdfCustoAppliedInSession = false;
+  encerrarLeituraPdf();
   hideDemandaModalAlerts();
   if (typeof setDemandaFootMenuOpen === "function") setDemandaFootMenuOpen(false);
   demandaModalClosingFromApi = true;
@@ -1490,16 +1489,6 @@ function diffEditTracked(prev, next) {
   const custoNext = JSON.stringify(next?.custo || null);
   if (custoPrev !== custoNext) {
     out.push({ campo: "custo", label: "Levantamento de custo", de: "—", para: "atualizado" });
-  }
-  const pdfPrev = prev?.pdfLevantamento?.id || "";
-  const pdfNext = next?.pdfLevantamento?.id || "";
-  if (pdfPrev !== pdfNext) {
-    out.push({
-      campo: "pdfLevantamento",
-      label: "PDF de levantamento",
-      de: pdfPrev ? "Anexado" : "—",
-      para: pdfNext ? next.pdfLevantamento?.name || "Anexado" : "—",
-    });
   }
   return out;
 }
